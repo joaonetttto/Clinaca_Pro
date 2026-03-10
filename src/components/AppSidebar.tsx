@@ -15,6 +15,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { canAccess } from "@/lib/permissions";
+import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
 
 const navItems = [
   { title: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
@@ -26,9 +30,24 @@ const navItems = [
   { title: "Configurações", icon: Settings, path: "/configuracoes" },
 ];
 
+const roleLabels: Record<string, string> = {
+  admin: "Administrador",
+  medico: "Médico",
+  recepcionista: "Recepcionista",
+};
+
 export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
+  const { role, user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const filteredItems = navItems.filter((item) => canAccess(role, item.path));
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate("/login");
+  };
 
   return (
     <aside
@@ -50,9 +69,19 @@ export function AppSidebar() {
         )}
       </div>
 
+      {/* Role badge */}
+      {!collapsed && role && (
+        <div className="px-4 py-2 border-b border-sidebar-border">
+          <p className="text-[10px] text-sidebar-foreground/50 truncate">{user?.email}</p>
+          <Badge variant="secondary" className="mt-1 text-[10px] bg-sidebar-accent/30 text-sidebar-foreground">
+            {roleLabels[role] || role}
+          </Badge>
+        </div>
+      )}
+
       {/* Nav */}
       <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-        {navItems.map((item) => {
+        {filteredItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <NavLink
@@ -74,7 +103,10 @@ export function AppSidebar() {
 
       {/* Footer */}
       <div className="p-2 border-t border-sidebar-border space-y-1">
-        <button className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent/50 w-full transition-all">
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent/50 w-full transition-all"
+        >
           <LogOut className="w-5 h-5 flex-shrink-0" />
           {!collapsed && <span>Sair</span>}
         </button>
