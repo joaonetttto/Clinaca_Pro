@@ -5,16 +5,52 @@ import { Stethoscope, Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { Navigate } from "react-router-dom";
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [fullName, setFullName] = useState("");
   const navigate = useNavigate();
+  const { session } = useAuth();
 
-  const handleLogin = (e: React.FormEvent) => {
+  if (session) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    navigate("/dashboard");
+    setIsLoading(true);
+
+    if (isSignUp) {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: fullName },
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success("Conta criada! Verifique seu e-mail para confirmar.");
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        toast.error("E-mail ou senha inválidos.");
+      } else {
+        navigate("/dashboard");
+      }
+    }
+    setIsLoading(false);
   };
 
   return (
@@ -37,7 +73,6 @@ const Login = () => {
             </p>
           </motion.div>
         </div>
-        {/* Decorative circles */}
         <div className="absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-accent/10" />
         <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-primary-foreground/5" />
       </div>
@@ -58,11 +93,32 @@ const Login = () => {
           </div>
 
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-foreground">Bem-vindo de volta</h2>
-            <p className="text-muted-foreground mt-1">Entre com suas credenciais para acessar o sistema.</p>
+            <h2 className="text-2xl font-bold text-foreground">
+              {isSignUp ? "Criar conta" : "Bem-vindo de volta"}
+            </h2>
+            <p className="text-muted-foreground mt-1">
+              {isSignUp
+                ? "Preencha os dados para criar sua conta."
+                : "Entre com suas credenciais para acessar o sistema."}
+            </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
+            {isSignUp && (
+              <div className="space-y-2">
+                <Label htmlFor="fullName">Nome completo</Label>
+                <Input
+                  id="fullName"
+                  type="text"
+                  placeholder="Dr. João Silva"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="h-11"
+                  required
+                />
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="email">E-mail</Label>
               <Input
@@ -72,15 +128,18 @@ const Login = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="h-11"
+                required
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="password">Senha</Label>
-                <button type="button" className="text-xs text-primary hover:underline">
-                  Esqueceu a senha?
-                </button>
+                {!isSignUp && (
+                  <button type="button" className="text-xs text-primary hover:underline">
+                    Esqueceu a senha?
+                  </button>
+                )}
               </div>
               <div className="relative">
                 <Input
@@ -90,6 +149,8 @@ const Login = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="h-11 pr-10"
+                  required
+                  minLength={6}
                 />
                 <button
                   type="button"
@@ -101,10 +162,21 @@ const Login = () => {
               </div>
             </div>
 
-            <Button type="submit" className="w-full h-11 text-sm font-semibold">
-              Entrar
+            <Button type="submit" className="w-full h-11 text-sm font-semibold" disabled={isLoading}>
+              {isLoading ? "Carregando..." : isSignUp ? "Criar conta" : "Entrar"}
             </Button>
           </form>
+
+          <p className="text-center text-sm text-muted-foreground mt-6">
+            {isSignUp ? "Já tem uma conta?" : "Não tem uma conta?"}{" "}
+            <button
+              type="button"
+              onClick={() => setIsSignUp(!isSignUp)}
+              className="text-primary hover:underline font-medium"
+            >
+              {isSignUp ? "Entrar" : "Criar conta"}
+            </button>
+          </p>
 
           <p className="text-center text-xs text-muted-foreground mt-8">
             © 2026 ClinicPro. Todos os direitos reservados.
