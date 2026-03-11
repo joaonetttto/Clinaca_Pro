@@ -39,7 +39,7 @@ const roleLabels: Record<string, string> = {
 export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
-  const { role, user, signOut } = useAuth();
+  const { role, user, clinicName, signOut } = useAuth();
   const navigate = useNavigate();
 
   const filteredItems = navItems.filter((item) => canAccess(role, item.path));
@@ -64,7 +64,7 @@ export function AppSidebar() {
         {!collapsed && (
           <div className="overflow-hidden">
             <h1 className="text-lg font-bold text-sidebar-primary tracking-tight">ClinicPro</h1>
-            <p className="text-[10px] text-sidebar-foreground/60 -mt-0.5">Gestão de Clínicas</p>
+            <p className="text-[10px] text-sidebar-foreground/60 -mt-0.5 truncate">{clinicName || "Gestão de Clínicas"}</p>
           </div>
         )}
       </div>
