@@ -39,7 +39,7 @@ const roleLabels: Record<string, string> = {
 export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
-  const { role, user, signOut } = useAuth();
+  const { role, user, clinicName, signOut } = useAuth();
   const navigate = useNavigate();
 
   const filteredItems = navItems.filter((item) => canAccess(role, item.path));
