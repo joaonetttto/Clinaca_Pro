@@ -28,6 +28,7 @@ const navItems = [
   { title: "Prontuário", icon: FileText, path: "/prontuario" },
   { title: "Financeiro", icon: DollarSign, path: "/financeiro" },
   { title: "Relatórios", icon: BarChart3, path: "/relatorios" },
+  { title: "Usuários", icon: UserCog, path: "/usuarios" },
   { title: "Configurações", icon: Settings, path: "/configuracoes" },
 ];
 
