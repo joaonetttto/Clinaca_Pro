@@ -1,1 +1,4 @@
 project_id = "dydppmwoiogcseyryiwa"
+
+[functions.register-staff]
+verify_jwt = false
