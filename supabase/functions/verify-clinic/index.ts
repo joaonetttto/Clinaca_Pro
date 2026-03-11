@@ -1,11 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import * as bcrypt from "https://deno.land/x/bcrypt@v0.4.1/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
+
+async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  const [saltHex, originalHash] = storedHash.split(":");
+  if (!saltHex || !originalHash) return false;
+  const encoder = new TextEncoder();
+  const data = encoder.encode(saltHex + password);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  return hashHex === originalHash;
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -42,7 +51,7 @@ serve(async (req) => {
       });
     }
 
-    const valid = await bcrypt.compare(password, clinic.password_hash);
+    const valid = await verifyPassword(password, clinic.password_hash);
     if (!valid) {
       return new Response(JSON.stringify({ error: "Senha da clínica inválida" }), {
         status: 401,
@@ -50,7 +59,6 @@ serve(async (req) => {
       });
     }
 
-    // Get available roles in this clinic
     const { data: roles } = await supabaseAdmin
       .from("user_roles")
       .select("role")

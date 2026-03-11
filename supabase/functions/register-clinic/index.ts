@@ -1,11 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import * as bcrypt from "https://deno.land/x/bcrypt@v0.4.1/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const saltHex = Array.from(salt).map(b => b.toString(16).padStart(2, "0")).join("");
+  const encoder = new TextEncoder();
+  const data = encoder.encode(saltHex + password);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  return `${saltHex}:${hashHex}`;
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -27,7 +36,6 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Check if clinic email already exists
     const { data: existingClinic } = await supabaseAdmin
       .from("clinics")
       .select("id")
@@ -41,10 +49,8 @@ serve(async (req) => {
       });
     }
 
-    // Hash clinic password
-    const passwordHash = await bcrypt.hash(clinicPassword);
+    const passwordHash = await hashPassword(clinicPassword);
 
-    // Create clinic
     const { data: clinic, error: clinicError } = await supabaseAdmin
       .from("clinics")
       .insert({ name: clinicName, email: clinicEmail, password_hash: passwordHash })
@@ -53,7 +59,6 @@ serve(async (req) => {
 
     if (clinicError) throw clinicError;
 
-    // Create admin user via Supabase Auth
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email: adminEmail,
       password: adminPassword,
@@ -62,20 +67,17 @@ serve(async (req) => {
     });
 
     if (authError) {
-      // Rollback clinic creation
       await supabaseAdmin.from("clinics").delete().eq("id", clinic.id);
       throw authError;
     }
 
     const userId = authData.user.id;
 
-    // Update profile with clinic_id
     await supabaseAdmin
       .from("profiles")
       .update({ clinic_id: clinic.id })
       .eq("user_id", userId);
 
-    // Assign admin role
     await supabaseAdmin
       .from("user_roles")
       .insert({ user_id: userId, role: "admin", clinic_id: clinic.id });
