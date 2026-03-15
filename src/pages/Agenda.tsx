@@ -174,10 +174,10 @@ const Agenda = () => {
                         </p>
                         <div className="flex items-center gap-2">
                           {apt.notes && <p className="text-xs text-muted-foreground truncate">{apt.notes}</p>}
-                          {apt.profiles?.full_name && (
+                          {apt.creator_name && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <UserPlus className="w-3 h-3" />
-                              {apt.profiles.full_name}
+                              {apt.creator_name}
                             </span>
                           )}
                         </div>
