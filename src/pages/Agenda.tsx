@@ -33,11 +33,23 @@ const Agenda = () => {
       if (!clinicId) return [];
       const { data } = await supabase
         .from("appointments")
-        .select("*, patients(full_name), profiles!appointments_created_by_user_id_fkey(full_name)")
+        .select("*, patients(full_name)")
         .eq("clinic_id", clinicId)
         .eq("appointment_date", selectedDateStr)
         .order("appointment_time", { ascending: true });
-      return data ?? [];
+      if (!data) return [];
+      const creatorIds = [...new Set(data.map((a) => a.created_by_user_id).filter(Boolean))];
+      let creatorsMap: Record<string, string> = {};
+      if (creatorIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name")
+          .in("user_id", creatorIds);
+        if (profiles) {
+          creatorsMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
+        }
+      }
+      return data.map((a) => ({ ...a, creator_name: creatorsMap[a.created_by_user_id ?? ""] || null }));
     },
     enabled: !!clinicId,
   });
