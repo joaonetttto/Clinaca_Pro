@@ -5,33 +5,41 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AppLayout } from "@/components/AppLayout";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-const todayAppointments = [
-  { time: "08:00", patient: "Maria Silva", doctor: "Dr. Carlos", type: "Consulta", status: "Confirmado" },
-  { time: "08:30", patient: "João Santos", doctor: "Dra. Ana", type: "Retorno", status: "Confirmado" },
-  { time: "09:00", patient: "—", doctor: "", type: "", status: "Livre" },
-  { time: "09:30", patient: "Pedro Lima", doctor: "Dr. Carlos", type: "Exame", status: "Pendente" },
-  { time: "10:00", patient: "Ana Costa", doctor: "Dra. Ana", type: "Consulta", status: "Confirmado" },
-  { time: "10:30", patient: "Carla Mendes", doctor: "Dr. Carlos", type: "Consulta", status: "Cancelado" },
-  { time: "11:00", patient: "—", doctor: "", type: "", status: "Livre" },
-  { time: "11:30", patient: "Roberto Alves", doctor: "Dra. Ana", type: "Retorno", status: "Realizado" },
-  { time: "14:00", patient: "Laura Dias", doctor: "Dr. Carlos", type: "Consulta", status: "Confirmado" },
-  { time: "14:30", patient: "Fernando Reis", doctor: "Dra. Ana", type: "Consulta", status: "Confirmado" },
-];
-
 const statusColors: Record<string, string> = {
-  Confirmado: "bg-accent text-accent-foreground",
-  Cancelado: "bg-destructive text-destructive-foreground",
-  Realizado: "bg-primary text-primary-foreground",
-  Pendente: "bg-warning text-warning-foreground",
-  Livre: "bg-muted text-muted-foreground",
+  agendado: "bg-accent text-accent-foreground",
+  confirmado: "bg-accent text-accent-foreground",
+  cancelado: "bg-destructive text-destructive-foreground",
+  realizado: "bg-primary text-primary-foreground",
+  pendente: "bg-warning text-warning-foreground",
 };
 
 const Agenda = () => {
-  const [currentDate] = useState(new Date(2026, 1, 16));
+  const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
+  const { clinicId } = useAuth();
+
+  const selectedDateStr = currentDate.toISOString().split("T")[0];
+
+  const { data: appointments = [], isLoading } = useQuery({
+    queryKey: ["agenda-appointments", clinicId, selectedDateStr],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data } = await supabase
+        .from("appointments")
+        .select("*, patients(full_name)")
+        .eq("clinic_id", clinicId)
+        .eq("appointment_date", selectedDateStr)
+        .order("appointment_time", { ascending: true });
+      return data ?? [];
+    },
+    enabled: !!clinicId,
+  });
 
   const generateCalendarDays = () => {
     const year = currentDate.getFullYear();
@@ -44,6 +52,23 @@ const Agenda = () => {
     return days;
   };
 
+  const goToPrevMonth = () => {
+    setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1));
+  };
+
+  const goToNextMonth = () => {
+    setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1));
+  };
+
+  const selectDay = (day: number) => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day));
+  };
+
+  const todayDay = new Date().getDate();
+  const todayMonth = new Date().getMonth();
+  const todayYear = new Date().getFullYear();
+  const isCurrentMonth = currentDate.getMonth() === todayMonth && currentDate.getFullYear() === todayYear;
+
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 space-y-6">
@@ -51,7 +76,12 @@ const Agenda = () => {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Agenda</h1>
             <p className="text-muted-foreground text-sm">
-              {currentDate.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+              {currentDate.toLocaleDateString("pt-BR", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -80,12 +110,14 @@ const Agenda = () => {
           <Card>
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base font-semibold">Fevereiro 2026</CardTitle>
+                <CardTitle className="text-base font-semibold">
+                  {currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                </CardTitle>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" className="h-7 w-7">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToPrevMonth}>
                     <ChevronLeft className="w-4 h-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToNextMonth}>
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -94,14 +126,19 @@ const Agenda = () => {
             <CardContent>
               <div className="grid grid-cols-7 gap-1 text-center">
                 {daysOfWeek.map((d) => (
-                  <span key={d} className="text-[10px] font-medium text-muted-foreground py-1">{d}</span>
+                  <span key={d} className="text-[10px] font-medium text-muted-foreground py-1">
+                    {d}
+                  </span>
                 ))}
                 {generateCalendarDays().map((day, i) => (
                   <button
                     key={i}
+                    onClick={() => day && selectDay(day)}
                     className={`text-xs py-1.5 rounded-md transition-colors ${
-                      day === 16
+                      day === currentDate.getDate()
                         ? "bg-primary text-primary-foreground font-bold"
+                        : isCurrentMonth && day === todayDay
+                        ? "ring-1 ring-primary text-foreground"
                         : day
                         ? "hover:bg-muted text-foreground"
                         : ""
@@ -123,30 +160,40 @@ const Agenda = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-2">
-                {todayAppointments.map((apt, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.04 }}
-                    className={`flex items-center gap-4 p-3 rounded-lg border transition-colors ${
-                      apt.status === "Livre" ? "bg-muted/30 border-dashed" : "hover:bg-muted/50"
-                    }`}
-                  >
-                    <span className="text-sm font-mono font-medium text-muted-foreground w-12">{apt.time}</span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{apt.patient}</p>
-                      {apt.doctor && (
-                        <p className="text-xs text-muted-foreground">{apt.doctor} · {apt.type}</p>
-                      )}
-                    </div>
-                    <Badge className={`text-[10px] ${statusColors[apt.status]}`}>
-                      {apt.status}
-                    </Badge>
-                  </motion.div>
-                ))}
-              </div>
+              {isLoading ? (
+                <p className="text-sm text-muted-foreground text-center py-4">Carregando...</p>
+              ) : appointments.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  Nenhum agendamento para este dia.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {appointments.map((apt: any, i: number) => (
+                    <motion.div
+                      key={apt.id}
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.04 }}
+                      className="flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
+                    >
+                      <span className="text-sm font-mono font-medium text-muted-foreground w-12">
+                        {apt.appointment_time?.slice(0, 5)}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {apt.patients?.full_name || "Paciente"}
+                        </p>
+                        {apt.notes && (
+                          <p className="text-xs text-muted-foreground truncate">{apt.notes}</p>
+                        )}
+                      </div>
+                      <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
+                        {apt.status}
+                      </Badge>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
