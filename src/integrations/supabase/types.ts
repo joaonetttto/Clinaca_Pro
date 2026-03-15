@@ -20,6 +20,7 @@ export type Database = {
           appointment_time: string
           clinic_id: string
           created_at: string
+          created_by_user_id: string | null
           doctor_id: string | null
           id: string
           notes: string | null
@@ -31,6 +32,7 @@ export type Database = {
           appointment_time: string
           clinic_id: string
           created_at?: string
+          created_by_user_id?: string | null
           doctor_id?: string | null
           id?: string
           notes?: string | null
@@ -42,6 +44,7 @@ export type Database = {
           appointment_time?: string
           clinic_id?: string
           created_at?: string
+          created_by_user_id?: string | null
           doctor_id?: string | null
           id?: string
           notes?: string | null
@@ -148,6 +151,7 @@ export type Database = {
           clinic_id: string
           cpf: string | null
           created_at: string
+          created_by_user_id: string | null
           email: string | null
           full_name: string
           id: string
@@ -163,6 +167,7 @@ export type Database = {
           clinic_id: string
           cpf?: string | null
           created_at?: string
+          created_by_user_id?: string | null
           email?: string | null
           full_name: string
           id?: string
@@ -178,6 +183,7 @@ export type Database = {
           clinic_id?: string
           cpf?: string | null
           created_at?: string
+          created_by_user_id?: string | null
           email?: string | null
           full_name?: string
           id?: string
