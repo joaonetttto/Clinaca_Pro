@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Plus, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import { NewAppointmentDialog } from "@/components/NewAppointmentDialog";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -36,7 +37,19 @@ const Agenda = () => {
         .eq("clinic_id", clinicId)
         .eq("appointment_date", selectedDateStr)
         .order("appointment_time", { ascending: true });
-      return data ?? [];
+      if (!data) return [];
+      const creatorIds = [...new Set(data.map((a) => a.created_by_user_id).filter(Boolean))];
+      let creatorsMap: Record<string, string> = {};
+      if (creatorIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name")
+          .in("user_id", creatorIds);
+        if (profiles) {
+          creatorsMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
+        }
+      }
+      return data.map((a) => ({ ...a, creator_name: creatorsMap[a.created_by_user_id ?? ""] || null }));
     },
     enabled: !!clinicId,
   });
@@ -52,17 +65,9 @@ const Agenda = () => {
     return days;
   };
 
-  const goToPrevMonth = () => {
-    setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1));
-  };
-
-  const goToNextMonth = () => {
-    setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1));
-  };
-
-  const selectDay = (day: number) => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day));
-  };
+  const goToPrevMonth = () => setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1));
+  const goToNextMonth = () => setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1));
+  const selectDay = (day: number) => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day));
 
   const todayDay = new Date().getDate();
   const todayMonth = new Date().getMonth();
@@ -76,12 +81,7 @@ const Agenda = () => {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Agenda</h1>
             <p className="text-muted-foreground text-sm">
-              {currentDate.toLocaleDateString("pt-BR", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
+              {currentDate.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -98,15 +98,11 @@ const Agenda = () => {
                 </button>
               ))}
             </div>
-            <Button className="gap-2">
-              <Plus className="w-4 h-4" />
-              Novo Agendamento
-            </Button>
+            <NewAppointmentDialog defaultDate={selectedDateStr} />
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Calendar Mini */}
           <Card>
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -126,9 +122,7 @@ const Agenda = () => {
             <CardContent>
               <div className="grid grid-cols-7 gap-1 text-center">
                 {daysOfWeek.map((d) => (
-                  <span key={d} className="text-[10px] font-medium text-muted-foreground py-1">
-                    {d}
-                  </span>
+                  <span key={d} className="text-[10px] font-medium text-muted-foreground py-1">{d}</span>
                 ))}
                 {generateCalendarDays().map((day, i) => (
                   <button
@@ -139,9 +133,7 @@ const Agenda = () => {
                         ? "bg-primary text-primary-foreground font-bold"
                         : isCurrentMonth && day === todayDay
                         ? "ring-1 ring-primary text-foreground"
-                        : day
-                        ? "hover:bg-muted text-foreground"
-                        : ""
+                        : day ? "hover:bg-muted text-foreground" : ""
                     }`}
                   >
                     {day}
@@ -151,7 +143,6 @@ const Agenda = () => {
             </CardContent>
           </Card>
 
-          {/* Day Schedule */}
           <Card className="lg:col-span-2">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -163,9 +154,7 @@ const Agenda = () => {
               {isLoading ? (
                 <p className="text-sm text-muted-foreground text-center py-4">Carregando...</p>
               ) : appointments.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  Nenhum agendamento para este dia.
-                </p>
+                <p className="text-sm text-muted-foreground text-center py-4">Nenhum agendamento para este dia.</p>
               ) : (
                 <div className="space-y-2">
                   {appointments.map((apt: any, i: number) => (
@@ -183,9 +172,15 @@ const Agenda = () => {
                         <p className="text-sm font-medium truncate">
                           {apt.patients?.full_name || "Paciente"}
                         </p>
-                        {apt.notes && (
-                          <p className="text-xs text-muted-foreground truncate">{apt.notes}</p>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {apt.notes && <p className="text-xs text-muted-foreground truncate">{apt.notes}</p>}
+                          {apt.creator_name && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <UserPlus className="w-3 h-3" />
+                              {apt.creator_name}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
                         {apt.status}

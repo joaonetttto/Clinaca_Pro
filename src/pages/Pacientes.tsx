@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Search, Plus, Phone, Mail, Filter } from "lucide-react";
+import { Search, Phone, Mail, Filter, UserPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import { NewPatientDialog } from "@/components/NewPatientDialog";
 
 const Pacientes = () => {
   const [search, setSearch] = useState("");
@@ -23,13 +24,26 @@ const Pacientes = () => {
         .select("*")
         .eq("clinic_id", clinicId)
         .order("full_name");
-      return data ?? [];
+      if (!data) return [];
+      // Fetch creator names
+      const creatorIds = [...new Set(data.map((p) => p.created_by_user_id).filter(Boolean))];
+      let creatorsMap: Record<string, string> = {};
+      if (creatorIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name")
+          .in("user_id", creatorIds);
+        if (profiles) {
+          creatorsMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
+        }
+      }
+      return data.map((p) => ({ ...p, creator_name: creatorsMap[p.created_by_user_id ?? ""] || null }));
     },
     enabled: !!clinicId,
   });
 
   const filtered = patients.filter(
-    (p) =>
+    (p: any) =>
       p.full_name.toLowerCase().includes(search.toLowerCase()) ||
       (p.cpf && p.cpf.includes(search))
   );
@@ -44,13 +58,9 @@ const Pacientes = () => {
               {patients.length} pacientes cadastrados
             </p>
           </div>
-          <Button className="gap-2">
-            <Plus className="w-4 h-4" />
-            Novo Paciente
-          </Button>
+          <NewPatientDialog />
         </div>
 
-        {/* Search */}
         <div className="flex gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -66,7 +76,6 @@ const Pacientes = () => {
           </Button>
         </div>
 
-        {/* Patient List */}
         {isLoading ? (
           <p className="text-sm text-muted-foreground text-center py-8">Carregando...</p>
         ) : filtered.length === 0 ? (
@@ -74,12 +83,8 @@ const Pacientes = () => {
             {search ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado ainda."}
           </p>
         ) : (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="grid gap-3"
-          >
-            {filtered.map((patient, i) => (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid gap-3">
+            {filtered.map((patient: any, i: number) => (
               <motion.div
                 key={patient.id}
                 initial={{ opacity: 0, y: 8 }}
@@ -92,11 +97,7 @@ const Pacientes = () => {
                       <div className="flex items-center gap-4">
                         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                           <span className="text-sm font-semibold text-primary">
-                            {patient.full_name
-                              .split(" ")
-                              .map((n) => n[0])
-                              .join("")
-                              .slice(0, 2)}
+                            {patient.full_name.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
                           </span>
                         </div>
                         <div>
@@ -124,6 +125,12 @@ const Pacientes = () => {
                           <Badge variant="secondary" className="text-xs">
                             {patient.insurance}
                           </Badge>
+                        )}
+                        {patient.creator_name && (
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <UserPlus className="w-3 h-3" />
+                            {patient.creator_name}
+                          </div>
                         )}
                       </div>
                     </div>
