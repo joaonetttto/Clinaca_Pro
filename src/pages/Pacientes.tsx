@@ -21,10 +21,23 @@ const Pacientes = () => {
       if (!clinicId) return [];
       const { data } = await supabase
         .from("patients")
-        .select("*, profiles!patients_created_by_user_id_fkey(full_name)")
+        .select("*")
         .eq("clinic_id", clinicId)
         .order("full_name");
-      return data ?? [];
+      if (!data) return [];
+      // Fetch creator names
+      const creatorIds = [...new Set(data.map((p) => p.created_by_user_id).filter(Boolean))];
+      let creatorsMap: Record<string, string> = {};
+      if (creatorIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name")
+          .in("user_id", creatorIds);
+        if (profiles) {
+          creatorsMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
+        }
+      }
+      return data.map((p) => ({ ...p, creator_name: creatorsMap[p.created_by_user_id ?? ""] || null }));
     },
     enabled: !!clinicId,
   });
