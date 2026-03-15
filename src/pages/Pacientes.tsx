@@ -6,21 +6,32 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AppLayout } from "@/components/AppLayout";
-
-const mockPatients = [
-  { id: 1, name: "Maria Silva", cpf: "123.456.789-00", phone: "(11) 98765-4321", email: "maria@email.com", convenio: "Unimed", lastVisit: "10/02/2026" },
-  { id: 2, name: "João Santos", cpf: "987.654.321-00", phone: "(11) 91234-5678", email: "joao@email.com", convenio: "Bradesco Saúde", lastVisit: "08/02/2026" },
-  { id: 3, name: "Ana Costa", cpf: "456.789.123-00", phone: "(11) 94567-8901", email: "ana@email.com", convenio: "Particular", lastVisit: "05/02/2026" },
-  { id: 4, name: "Pedro Lima", cpf: "321.654.987-00", phone: "(11) 97890-1234", email: "pedro@email.com", convenio: "SulAmérica", lastVisit: "01/02/2026" },
-  { id: 5, name: "Carla Mendes", cpf: "654.321.987-00", phone: "(11) 93456-7890", email: "carla@email.com", convenio: "Amil", lastVisit: "28/01/2026" },
-  { id: 6, name: "Roberto Alves", cpf: "789.123.456-00", phone: "(11) 92345-6789", email: "roberto@email.com", convenio: "Particular", lastVisit: "25/01/2026" },
-];
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 
 const Pacientes = () => {
   const [search, setSearch] = useState("");
+  const { clinicId } = useAuth();
 
-  const filtered = mockPatients.filter(
-    (p) => p.name.toLowerCase().includes(search.toLowerCase()) || p.cpf.includes(search)
+  const { data: patients = [], isLoading } = useQuery({
+    queryKey: ["patients", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data } = await supabase
+        .from("patients")
+        .select("*")
+        .eq("clinic_id", clinicId)
+        .order("full_name");
+      return data ?? [];
+    },
+    enabled: !!clinicId,
+  });
+
+  const filtered = patients.filter(
+    (p) =>
+      p.full_name.toLowerCase().includes(search.toLowerCase()) ||
+      (p.cpf && p.cpf.includes(search))
   );
 
   return (
@@ -29,7 +40,9 @@ const Pacientes = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-foreground">Pacientes</h1>
-            <p className="text-muted-foreground text-sm">{mockPatients.length} pacientes cadastrados</p>
+            <p className="text-muted-foreground text-sm">
+              {patients.length} pacientes cadastrados
+            </p>
           </div>
           <Button className="gap-2">
             <Plus className="w-4 h-4" />
@@ -54,55 +67,72 @@ const Pacientes = () => {
         </div>
 
         {/* Patient List */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="grid gap-3"
-        >
-          {filtered.map((patient, i) => (
-            <motion.div
-              key={patient.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-            >
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                        <span className="text-sm font-semibold text-primary">
-                          {patient.name.split(" ").map((n) => n[0]).join("")}
-                        </span>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground text-center py-8">Carregando...</p>
+        ) : filtered.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">
+            {search ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado ainda."}
+          </p>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="grid gap-3"
+          >
+            {filtered.map((patient, i) => (
+              <motion.div
+                key={patient.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+              >
+                <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                          <span className="text-sm font-semibold text-primary">
+                            {patient.full_name
+                              .split(" ")
+                              .map((n) => n[0])
+                              .join("")
+                              .slice(0, 2)}
+                          </span>
+                        </div>
+                        <div>
+                          <p className="font-medium text-sm">{patient.full_name}</p>
+                          {patient.cpf && (
+                            <p className="text-xs text-muted-foreground">CPF: {patient.cpf}</p>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-medium text-sm">{patient.name}</p>
-                        <p className="text-xs text-muted-foreground">CPF: {patient.cpf}</p>
-                      </div>
-                    </div>
 
-                    <div className="hidden md:flex items-center gap-6">
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Phone className="w-3 h-3" />
-                        {patient.phone}
+                      <div className="hidden md:flex items-center gap-6">
+                        {patient.phone && (
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Phone className="w-3 h-3" />
+                            {patient.phone}
+                          </div>
+                        )}
+                        {patient.email && (
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Mail className="w-3 h-3" />
+                            {patient.email}
+                          </div>
+                        )}
+                        {patient.insurance && (
+                          <Badge variant="secondary" className="text-xs">
+                            {patient.insurance}
+                          </Badge>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Mail className="w-3 h-3" />
-                        {patient.email}
-                      </div>
-                      <Badge variant="secondary" className="text-xs">
-                        {patient.convenio}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        Última visita: {patient.lastVisit}
-                      </span>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </motion.div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </motion.div>
+        )}
       </div>
     </AppLayout>
   );
