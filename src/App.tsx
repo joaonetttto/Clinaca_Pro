@@ -14,6 +14,7 @@ import Financeiro from "./pages/Financeiro";
 import Relatorios from "./pages/Relatorios";
 import Configuracoes from "./pages/Configuracoes";
 import Usuarios from "./pages/Usuarios";
+import Servicos from "./pages/Servicos";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -33,6 +34,7 @@ const App = () => (
             <Route path="/agenda" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><Agenda /></ProtectedRoute>} />
             <Route path="/prontuario" element={<ProtectedRoute allowedRoles={["admin", "medico"]}><Prontuario /></ProtectedRoute>} />
             <Route path="/financeiro" element={<ProtectedRoute allowedRoles={["admin"]}><Financeiro /></ProtectedRoute>} />
+            <Route path="/servicos" element={<ProtectedRoute allowedRoles={["admin"]}><Servicos /></ProtectedRoute>} />
             <Route path="/relatorios" element={<ProtectedRoute allowedRoles={["admin"]}><Relatorios /></ProtectedRoute>} />
             <Route path="/configuracoes" element={<ProtectedRoute allowedRoles={["admin"]}><Configuracoes /></ProtectedRoute>} />
             <Route path="/usuarios" element={<ProtectedRoute allowedRoles={["admin"]}><Usuarios /></ProtectedRoute>} />

@@ -15,6 +15,7 @@ export const routePermissions: Record<string, AppRole[]> = {
   "/pacientes": ["admin", "medico", "recepcionista"],
   "/agenda": ["admin", "medico", "recepcionista"],
   "/prontuario": ["admin", "medico"],
+  "/servicos": ["admin"],
   "/financeiro": ["admin"],
   "/relatorios": ["admin"],
   "/configuracoes": ["admin"],

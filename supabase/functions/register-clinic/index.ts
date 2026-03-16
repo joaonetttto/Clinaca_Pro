@@ -6,6 +6,15 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const defaultServices: Record<string, string[]> = {
+  clinica_geral: ["Consulta clínica", "Retorno", "Avaliação geral"],
+  odontologia: ["Limpeza", "Restauração", "Canal", "Clareamento", "Extração"],
+  dermatologia: ["Consulta dermatológica", "Tratamento de acne", "Remoção de sinais"],
+  psicologia: ["Consulta inicial", "Sessão de terapia", "Avaliação psicológica"],
+  fisioterapia: ["Sessão de fisioterapia", "RPG", "Reabilitação motora"],
+  estetica: ["Limpeza de pele", "Botox", "Preenchimento facial"],
+};
+
 async function hashPassword(password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const saltHex = Array.from(salt).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -22,7 +31,7 @@ serve(async (req) => {
   }
 
   try {
-    const { clinicName, clinicEmail, clinicPassword, adminEmail, adminPassword, adminFullName } = await req.json();
+    const { clinicName, clinicEmail, clinicPassword, adminEmail, adminPassword, adminFullName, segment } = await req.json();
 
     if (!clinicName || !clinicEmail || !clinicPassword || !adminEmail || !adminPassword || !adminFullName) {
       return new Response(JSON.stringify({ error: "Todos os campos são obrigatórios" }), {
@@ -53,11 +62,20 @@ serve(async (req) => {
 
     const { data: clinic, error: clinicError } = await supabaseAdmin
       .from("clinics")
-      .insert({ name: clinicName, email: clinicEmail, password_hash: passwordHash })
+      .insert({ name: clinicName, email: clinicEmail, password_hash: passwordHash, segment: segment || null })
       .select()
       .single();
 
     if (clinicError) throw clinicError;
+
+    // Seed default services based on segment
+    if (segment && defaultServices[segment]) {
+      const serviceRows = defaultServices[segment].map((name) => ({
+        clinic_id: clinic.id,
+        name,
+      }));
+      await supabaseAdmin.from("services").insert(serviceRows);
+    }
 
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email: adminEmail,

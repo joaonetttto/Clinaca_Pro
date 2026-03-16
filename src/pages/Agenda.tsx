@@ -1,29 +1,31 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Clock, UserPlus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, UserPlus, Stethoscope, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NewAppointmentDialog } from "@/components/NewAppointmentDialog";
+import { toast } from "@/hooks/use-toast";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const statusColors: Record<string, string> = {
   agendado: "bg-accent text-accent-foreground",
-  confirmado: "bg-accent text-accent-foreground",
+  confirmado: "bg-info/20 text-info",
   cancelado: "bg-destructive text-destructive-foreground",
-  realizado: "bg-primary text-primary-foreground",
-  pendente: "bg-warning text-warning-foreground",
+  concluido: "bg-success/20 text-success",
 };
 
 const Agenda = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
-  const { clinicId } = useAuth();
+  const { clinicId, role } = useAuth();
+  const queryClient = useQueryClient();
 
   const selectedDateStr = currentDate.toISOString().split("T")[0];
 
@@ -33,26 +35,54 @@ const Agenda = () => {
       if (!clinicId) return [];
       const { data } = await supabase
         .from("appointments")
-        .select("*, patients(full_name)")
+        .select("*, patients(full_name), services(name, price)")
         .eq("clinic_id", clinicId)
         .eq("appointment_date", selectedDateStr)
         .order("appointment_time", { ascending: true });
       if (!data) return [];
       const creatorIds = [...new Set(data.map((a) => a.created_by_user_id).filter(Boolean))];
-      let creatorsMap: Record<string, string> = {};
-      if (creatorIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("user_id, full_name")
-          .in("user_id", creatorIds);
-        if (profiles) {
-          creatorsMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
-        }
+      const doctorIds = [...new Set(data.map((a) => a.doctor_id).filter(Boolean))];
+      const allIds = [...new Set([...creatorIds, ...doctorIds])];
+      let profilesMap: Record<string, string> = {};
+      if (allIds.length > 0) {
+        const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", allIds);
+        if (profiles) profilesMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
       }
-      return data.map((a) => ({ ...a, creator_name: creatorsMap[a.created_by_user_id ?? ""] || null }));
+      return data.map((a) => ({
+        ...a,
+        creator_name: profilesMap[a.created_by_user_id ?? ""] || null,
+        doctor_name: profilesMap[a.doctor_id ?? ""] || null,
+      }));
     },
     enabled: !!clinicId,
   });
+
+  const updateStatus = async (id: string, newStatus: string, apt: any) => {
+    const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", id);
+    if (error) {
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    // If completed, auto-generate financial record
+    if (newStatus === "concluido" && apt.services?.price) {
+      await supabase.from("financial_records").insert({
+        clinic_id: clinicId!,
+        patient_id: apt.patient_id,
+        appointment_id: apt.id,
+        amount: apt.services.price,
+        type: "receita",
+        description: apt.services?.name || "Consulta",
+        payment_status: "pendente",
+        record_date: apt.appointment_date,
+      });
+      queryClient.invalidateQueries({ queryKey: ["financial-month"] });
+      queryClient.invalidateQueries({ queryKey: ["month-revenue"] });
+    }
+
+    queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
+    toast({ title: `Status atualizado para "${newStatus}"` });
+  };
 
   const generateCalendarDays = () => {
     const year = currentDate.getFullYear();
@@ -172,8 +202,18 @@ const Agenda = () => {
                         <p className="text-sm font-medium truncate">
                           {apt.patients?.full_name || "Paciente"}
                         </p>
-                        <div className="flex items-center gap-2">
-                          {apt.notes && <p className="text-xs text-muted-foreground truncate">{apt.notes}</p>}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {apt.doctor_name && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Stethoscope className="w-3 h-3" />
+                              {apt.doctor_name}
+                            </span>
+                          )}
+                          {apt.services?.name && (
+                            <Badge variant="outline" className="text-[10px] py-0">
+                              {apt.services.name}
+                            </Badge>
+                          )}
                           {apt.creator_name && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <UserPlus className="w-3 h-3" />
@@ -182,9 +222,26 @@ const Agenda = () => {
                           )}
                         </div>
                       </div>
-                      <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
-                        {apt.status}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        {(role === "admin" || role === "medico") && (
+                          <Select value={apt.status} onValueChange={(v) => updateStatus(apt.id, v, apt)}>
+                            <SelectTrigger className="h-7 w-[120px] text-[10px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="agendado">Agendado</SelectItem>
+                              <SelectItem value="confirmado">Confirmado</SelectItem>
+                              <SelectItem value="concluido">Concluído</SelectItem>
+                              <SelectItem value="cancelado">Cancelado</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
+                        {role === "recepcionista" && (
+                          <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
+                            {apt.status}
+                          </Badge>
+                        )}
+                      </div>
                     </motion.div>
                   ))}
                 </div>

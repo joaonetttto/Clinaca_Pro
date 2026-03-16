@@ -27,6 +27,7 @@ const navItems = [
   { title: "Pacientes", icon: Users, path: "/pacientes" },
   { title: "Agenda", icon: CalendarDays, path: "/agenda" },
   { title: "Prontuário", icon: FileText, path: "/prontuario" },
+  { title: "Serviços", icon: Briefcase, path: "/servicos" },
   { title: "Financeiro", icon: DollarSign, path: "/financeiro" },
   { title: "Relatórios", icon: BarChart3, path: "/relatorios" },
   { title: "Usuários", icon: UserCog, path: "/usuarios" },
