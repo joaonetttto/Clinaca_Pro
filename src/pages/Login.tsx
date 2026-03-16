@@ -5,6 +5,7 @@ import { Stethoscope, Eye, EyeOff, Building2, UserCircle, ArrowLeft, ShieldCheck
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +18,15 @@ const roleConfig = {
   medico: { label: "Médico", icon: HeartPulse, description: "Pacientes, agenda e prontuário" },
   recepcionista: { label: "Recepcionista", icon: User, description: "Pacientes e agenda" },
 } as const;
+
+const segmentOptions = [
+  { value: "clinica_geral", label: "Clínica Geral" },
+  { value: "odontologia", label: "Odontologia" },
+  { value: "dermatologia", label: "Dermatologia" },
+  { value: "psicologia", label: "Psicologia" },
+  { value: "fisioterapia", label: "Fisioterapia" },
+  { value: "estetica", label: "Estética" },
+];
 
 const Login = () => {
   const [step, setStep] = useState<Step>("clinic-login");
@@ -36,6 +46,7 @@ const Login = () => {
   const [signupClinicName, setSignupClinicName] = useState("");
   const [signupClinicEmail, setSignupClinicEmail] = useState("");
   const [signupClinicPassword, setSignupClinicPassword] = useState("");
+  const [signupSegment, setSignupSegment] = useState("");
   const [signupAdminName, setSignupAdminName] = useState("");
   const [signupAdminEmail, setSignupAdminEmail] = useState("");
   const [signupAdminPassword, setSignupAdminPassword] = useState("");
@@ -80,7 +91,6 @@ const Login = () => {
     if (error) {
       toast.error("E-mail ou senha inválidos.");
     } else {
-      // Store clinic context
       localStorage.setItem("clinicId", clinicId);
       localStorage.setItem("clinicName", clinicName);
       navigate("/dashboard");
@@ -100,6 +110,7 @@ const Login = () => {
           adminEmail: signupAdminEmail,
           adminPassword: signupAdminPassword,
           adminFullName: signupAdminName,
+          segment: signupSegment || null,
         },
       });
       if (error || data?.error) {
@@ -295,6 +306,19 @@ const Login = () => {
                   <div className="space-y-2">
                     <Label htmlFor="sClinicPassword">Senha da clínica</Label>
                     <Input id="sClinicPassword" type="password" placeholder="••••••••" value={signupClinicPassword} onChange={(e) => setSignupClinicPassword(e.target.value)} className="h-11" required minLength={6} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Segmento da clínica</Label>
+                    <Select value={signupSegment} onValueChange={setSignupSegment}>
+                      <SelectTrigger className="h-11">
+                        <SelectValue placeholder="Selecione o segmento" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {segmentOptions.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="pt-2 space-y-1">

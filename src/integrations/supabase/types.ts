@@ -25,6 +25,7 @@ export type Database = {
           id: string
           notes: string | null
           patient_id: string
+          service_id: string | null
           status: string
         }
         Insert: {
@@ -37,6 +38,7 @@ export type Database = {
           id?: string
           notes?: string | null
           patient_id: string
+          service_id?: string | null
           status?: string
         }
         Update: {
@@ -49,6 +51,7 @@ export type Database = {
           id?: string
           notes?: string | null
           patient_id?: string
+          service_id?: string | null
           status?: string
         }
         Relationships: [
@@ -66,6 +69,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "appointments_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
         ]
       }
       clinics: {
@@ -75,6 +85,7 @@ export type Database = {
           id: string
           name: string
           password_hash: string
+          segment: string | null
         }
         Insert: {
           created_at?: string
@@ -82,6 +93,7 @@ export type Database = {
           id?: string
           name: string
           password_hash: string
+          segment?: string | null
         }
         Update: {
           created_at?: string
@@ -89,44 +101,58 @@ export type Database = {
           id?: string
           name?: string
           password_hash?: string
+          segment?: string | null
         }
         Relationships: []
       }
       financial_records: {
         Row: {
           amount: number
+          appointment_id: string | null
           clinic_id: string
           created_at: string
           description: string | null
           id: string
           patient_id: string | null
           payment_method: string | null
+          payment_status: string | null
           record_date: string
           type: string
         }
         Insert: {
           amount: number
+          appointment_id?: string | null
           clinic_id: string
           created_at?: string
           description?: string | null
           id?: string
           patient_id?: string | null
           payment_method?: string | null
+          payment_status?: string | null
           record_date?: string
           type?: string
         }
         Update: {
           amount?: number
+          appointment_id?: string | null
           clinic_id?: string
           created_at?: string
           description?: string | null
           id?: string
           patient_id?: string | null
           payment_method?: string | null
+          payment_status?: string | null
           record_date?: string
           type?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "financial_records_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "financial_records_clinic_id_fkey"
             columns: ["clinic_id"]
@@ -139,6 +165,77 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      medical_records: {
+        Row: {
+          appointment_id: string | null
+          clinic_id: string
+          created_at: string
+          diagnosis: string | null
+          doctor_id: string
+          id: string
+          notes: string | null
+          patient_id: string
+          prescription: string | null
+          record_date: string
+          service_id: string | null
+        }
+        Insert: {
+          appointment_id?: string | null
+          clinic_id: string
+          created_at?: string
+          diagnosis?: string | null
+          doctor_id: string
+          id?: string
+          notes?: string | null
+          patient_id: string
+          prescription?: string | null
+          record_date?: string
+          service_id?: string | null
+        }
+        Update: {
+          appointment_id?: string | null
+          clinic_id?: string
+          created_at?: string
+          diagnosis?: string | null
+          doctor_id?: string
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          prescription?: string | null
+          record_date?: string
+          service_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "medical_records_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medical_records_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medical_records_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medical_records_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
             referencedColumns: ["id"]
           },
         ]
@@ -233,6 +330,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "profiles_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      services: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          duration_minutes: number | null
+          id: string
+          is_active: boolean
+          name: string
+          price: number | null
+        }
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          is_active?: boolean
+          name: string
+          price?: number | null
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          price?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_clinic_id_fkey"
             columns: ["clinic_id"]
             isOneToOne: false
             referencedRelation: "clinics"

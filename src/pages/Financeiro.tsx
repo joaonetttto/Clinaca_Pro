@@ -3,26 +3,48 @@ import { DollarSign, TrendingUp, TrendingDown, CreditCard, ArrowUpRight } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AppLayout } from "@/components/AppLayout";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-
-const financeData = [
-  { mes: "Jan", receita: 38000, despesa: 22000 },
-  { mes: "Fev", receita: 35000, despesa: 20000 },
-  { mes: "Mar", receita: 41000, despesa: 24000 },
-  { mes: "Abr", receita: 37000, despesa: 21000 },
-  { mes: "Mai", receita: 44000, despesa: 25000 },
-  { mes: "Jun", receita: 42580, despesa: 23000 },
-];
-
-const transactions = [
-  { date: "16/02", patient: "Maria Silva", value: "R$ 350,00", type: "Consulta", method: "Convênio", status: "Recebido" },
-  { date: "16/02", patient: "João Santos", value: "R$ 200,00", type: "Retorno", method: "Particular", status: "Pendente" },
-  { date: "15/02", patient: "Ana Costa", value: "R$ 450,00", type: "Exame", method: "Convênio", status: "Recebido" },
-  { date: "15/02", patient: "Pedro Lima", value: "R$ 300,00", type: "Consulta", method: "Particular", status: "Recebido" },
-  { date: "14/02", patient: "Carla Mendes", value: "R$ 350,00", type: "Consulta", method: "Convênio", status: "Pendente" },
-];
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 
 const Financeiro = () => {
+  const { clinicId } = useAuth();
+
+  const startOfMonth = (() => {
+    const d = new Date();
+    d.setDate(1);
+    return d.toISOString().split("T")[0];
+  })();
+
+  const { data: monthRecords = [] } = useQuery({
+    queryKey: ["financial-month", clinicId, startOfMonth],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data } = await supabase
+        .from("financial_records")
+        .select("*, patients(full_name)")
+        .eq("clinic_id", clinicId)
+        .gte("record_date", startOfMonth)
+        .order("record_date", { ascending: false });
+      return data ?? [];
+    },
+    enabled: !!clinicId,
+  });
+
+  const receita = monthRecords
+    .filter((r: any) => r.type === "receita")
+    .reduce((sum: number, r: any) => sum + Number(r.amount), 0);
+
+  const despesa = monthRecords
+    .filter((r: any) => r.type === "despesa")
+    .reduce((sum: number, r: any) => sum + Number(r.amount), 0);
+
+  const lucro = receita - despesa;
+
+  const fmt = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+
+  const latestRecords = monthRecords.slice(0, 10);
+
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 space-y-6">
@@ -31,7 +53,6 @@ const Financeiro = () => {
           <p className="text-muted-foreground text-sm">Controle de receitas e despesas</p>
         </div>
 
-        {/* Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-5">
@@ -41,7 +62,7 @@ const Financeiro = () => {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Receita do Mês</p>
-                  <p className="text-xl font-bold">R$ 42.580</p>
+                  <p className="text-xl font-bold">{fmt(receita)}</p>
                 </div>
               </div>
             </CardContent>
@@ -54,7 +75,7 @@ const Financeiro = () => {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Despesas do Mês</p>
-                  <p className="text-xl font-bold">R$ 23.000</p>
+                  <p className="text-xl font-bold">{fmt(despesa)}</p>
                 </div>
               </div>
             </CardContent>
@@ -67,62 +88,59 @@ const Financeiro = () => {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Lucro Líquido</p>
-                  <p className="text-xl font-bold">R$ 19.580</p>
+                  <p className="text-xl font-bold">{fmt(lucro)}</p>
                 </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Chart */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Receita vs Despesas</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={financeData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="mes" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" }} />
-                <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} name="Receita" />
-                <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Transactions */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-primary" />
-              Últimas Transações
+              Últimas Transações do Mês
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              {transactions.map((t, i) => (
-                <div key={i} className="flex items-center justify-between py-2.5 border-b border-border last:border-0">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
-                      <ArrowUpRight className="w-4 h-4 text-primary" />
+            {latestRecords.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">Nenhuma transação neste mês.</p>
+            ) : (
+              <div className="space-y-2">
+                {latestRecords.map((t: any, i: number) => (
+                  <motion.div
+                    key={t.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: i * 0.03 }}
+                    className="flex items-center justify-between py-2.5 border-b border-border last:border-0"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center ${t.type === "receita" ? "bg-success/10" : "bg-destructive/10"}`}>
+                        <ArrowUpRight className={`w-4 h-4 ${t.type === "receita" ? "text-success" : "text-destructive rotate-180"}`} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{t.patients?.full_name || t.description || "—"}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(t.record_date).toLocaleDateString("pt-BR")}
+                          {t.payment_method && ` · ${t.payment_method}`}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium">{t.patient}</p>
-                      <p className="text-xs text-muted-foreground">{t.date} · {t.type} · {t.method}</p>
+                    <div className="text-right">
+                      <p className={`text-sm font-semibold ${t.type === "receita" ? "text-success" : "text-destructive"}`}>
+                        {t.type === "despesa" ? "- " : ""}{fmt(Number(t.amount))}
+                      </p>
+                      {t.payment_status && (
+                        <Badge variant={t.payment_status === "pago" ? "default" : "secondary"} className="text-[10px]">
+                          {t.payment_status}
+                        </Badge>
+                      )}
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold">{t.value}</p>
-                    <Badge variant={t.status === "Recebido" ? "default" : "secondary"} className="text-[10px]">
-                      {t.status}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

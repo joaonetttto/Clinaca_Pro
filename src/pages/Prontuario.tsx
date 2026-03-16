@@ -1,83 +1,242 @@
-import { AppLayout } from "@/components/AppLayout";
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { FileText, ClipboardList, Pill, Paperclip, Stethoscope, Plus, Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, ClipboardList, Pill, Paperclip } from "lucide-react";
-
-const records = [
-  {
-    date: "10/02/2026",
-    patient: "Maria Silva",
-    doctor: "Dr. Carlos",
-    diagnosis: "Hipertensão arterial leve",
-    prescription: "Losartana 50mg - 1x ao dia",
-    notes: "Paciente relatou dores de cabeça frequentes. PA: 150/95. Solicitados exames laboratoriais.",
-  },
-  {
-    date: "08/02/2026",
-    patient: "João Santos",
-    doctor: "Dra. Ana",
-    diagnosis: "Lombalgia crônica",
-    prescription: "Ibuprofeno 600mg - 8/8h por 5 dias. Fisioterapia 2x/semana.",
-    notes: "Retorno em 30 dias. Encaminhado para fisioterapia.",
-  },
-  {
-    date: "05/02/2026",
-    patient: "Ana Costa",
-    doctor: "Dra. Ana",
-    diagnosis: "Diabetes tipo 2 - controle",
-    prescription: "Metformina 850mg - 2x ao dia. Dieta hipoglicêmica.",
-    notes: "Glicemia de jejum: 145mg/dL. HbA1c: 7.2%. Ajustada medicação.",
-  },
-];
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { AppLayout } from "@/components/AppLayout";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
 
 const Prontuario = () => {
+  const { clinicId, user } = useAuth();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [form, setForm] = useState({
+    patient_id: "",
+    appointment_id: "",
+    service_id: "",
+    diagnosis: "",
+    prescription: "",
+    notes: "",
+  });
+
+  const set = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+
+  const { data: records = [], isLoading } = useQuery({
+    queryKey: ["medical-records", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data } = await supabase
+        .from("medical_records")
+        .select("*, patients(full_name), services(name)")
+        .eq("clinic_id", clinicId)
+        .order("record_date", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (!data) return [];
+      const doctorIds = [...new Set(data.map((r) => r.doctor_id).filter(Boolean))];
+      let doctorMap: Record<string, string> = {};
+      if (doctorIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, full_name")
+          .in("user_id", doctorIds);
+        if (profiles) doctorMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
+      }
+      return data.map((r) => ({ ...r, doctor_name: doctorMap[r.doctor_id] || "—" }));
+    },
+    enabled: !!clinicId,
+  });
+
+  const { data: patients = [] } = useQuery({
+    queryKey: ["patients-list-prontuario", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data } = await supabase.from("patients").select("id, full_name").eq("clinic_id", clinicId).order("full_name");
+      return data ?? [];
+    },
+    enabled: !!clinicId && open,
+  });
+
+  const { data: services = [] } = useQuery({
+    queryKey: ["active-services-prontuario", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data } = await supabase.from("services").select("id, name").eq("clinic_id", clinicId).eq("is_active", true).order("name");
+      return data ?? [];
+    },
+    enabled: !!clinicId && open,
+  });
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clinicId || !user || !form.patient_id) return;
+    setSaving(true);
+    const { error } = await supabase.from("medical_records").insert({
+      clinic_id: clinicId,
+      patient_id: form.patient_id,
+      doctor_id: user.id,
+      appointment_id: form.appointment_id || null,
+      service_id: form.service_id || null,
+      diagnosis: form.diagnosis || null,
+      prescription: form.prescription || null,
+      notes: form.notes || null,
+    });
+    setSaving(false);
+    if (error) {
+      toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Prontuário registrado!" });
+    queryClient.invalidateQueries({ queryKey: ["medical-records"] });
+    setForm({ patient_id: "", appointment_id: "", service_id: "", diagnosis: "", prescription: "", notes: "" });
+    setOpen(false);
+  };
+
+  const filtered = records.filter((r: any) =>
+    (r.patients?.full_name || "").toLowerCase().includes(search.toLowerCase())
+  );
+
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Prontuário Eletrônico</h1>
-          <p className="text-muted-foreground text-sm">Registro completo de atendimentos</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Prontuário Eletrônico</h1>
+            <p className="text-muted-foreground text-sm">Registro completo de atendimentos</p>
+          </div>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2">
+                <Plus className="w-4 h-4" />
+                Novo Registro
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Novo Registro de Prontuário</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSave} className="space-y-4">
+                <div>
+                  <Label>Paciente *</Label>
+                  <Select value={form.patient_id} onValueChange={(v) => set("patient_id", v)}>
+                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectContent>
+                      {patients.map((p: any) => (
+                        <SelectItem key={p.id} value={p.id}>{p.full_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Serviço Realizado</Label>
+                  <Select value={form.service_id} onValueChange={(v) => set("service_id", v)}>
+                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectContent>
+                      {services.map((s: any) => (
+                        <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Diagnóstico</Label>
+                  <Textarea value={form.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} rows={2} />
+                </div>
+                <div>
+                  <Label>Prescrição</Label>
+                  <Textarea value={form.prescription} onChange={(e) => set("prescription", e.target.value)} rows={2} />
+                </div>
+                <div>
+                  <Label>Observações</Label>
+                  <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={2} />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
 
-        <div className="space-y-4">
-          {records.map((record, i) => (
-            <Card key={i} className="hover:shadow-md transition-shadow">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base font-semibold flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-primary" />
-                    {record.patient}
-                  </CardTitle>
-                  <div className="text-xs text-muted-foreground">
-                    {record.date} · {record.doctor}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-start gap-2">
-                  <ClipboardList className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-0.5">Diagnóstico</p>
-                    <p className="text-sm">{record.diagnosis}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Pill className="w-4 h-4 text-info mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-0.5">Prescrição</p>
-                    <p className="text-sm">{record.prescription}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Paperclip className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-0.5">Observações</p>
-                    <p className="text-sm">{record.notes}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input placeholder="Buscar por paciente..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
+
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground text-center py-8">Carregando...</p>
+        ) : filtered.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">Nenhum registro encontrado.</p>
+        ) : (
+          <div className="space-y-4">
+            {filtered.map((record: any, i: number) => (
+              <motion.div key={record.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                <Card className="hover:shadow-md transition-shadow">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <CardTitle className="text-base font-semibold flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        {record.patients?.full_name || "Paciente"}
+                      </CardTitle>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{new Date(record.record_date).toLocaleDateString("pt-BR")}</span>
+                        <span>·</span>
+                        <span>{record.doctor_name}</span>
+                      </div>
+                    </div>
+                    {record.services?.name && (
+                      <Badge variant="secondary" className="text-[10px] w-fit mt-1">
+                        <Stethoscope className="w-3 h-3 mr-1" />
+                        {record.services.name}
+                      </Badge>
+                    )}
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {record.diagnosis && (
+                      <div className="flex items-start gap-2">
+                        <ClipboardList className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground mb-0.5">Diagnóstico</p>
+                          <p className="text-sm">{record.diagnosis}</p>
+                        </div>
+                      </div>
+                    )}
+                    {record.prescription && (
+                      <div className="flex items-start gap-2">
+                        <Pill className="w-4 h-4 text-info mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground mb-0.5">Prescrição</p>
+                          <p className="text-sm">{record.prescription}</p>
+                        </div>
+                      </div>
+                    )}
+                    {record.notes && (
+                      <div className="flex items-start gap-2">
+                        <Paperclip className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground mb-0.5">Observações</p>
+                          <p className="text-sm">{record.notes}</p>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        )}
       </div>
     </AppLayout>
   );
