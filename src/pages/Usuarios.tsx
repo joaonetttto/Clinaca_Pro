@@ -102,8 +102,18 @@ const Usuarios = () => {
         body: { fullName, email, password, role },
       });
 
-      if (error || data?.error) {
-        toast.error(data?.error || "Erro ao cadastrar usuário");
+      if (error) {
+        // Extract message from FunctionsHttpError
+        let msg = "Erro ao cadastrar usuário";
+        try {
+          const body = JSON.parse(error.message);
+          if (body?.error) msg = body.error;
+        } catch {
+          if (error.message) msg = error.message;
+        }
+        toast.error(msg);
+      } else if (data?.error) {
+        toast.error(data.error);
       } else {
         toast.success(`${roleLabels[role]} cadastrado com sucesso!`);
         setFullName("");
