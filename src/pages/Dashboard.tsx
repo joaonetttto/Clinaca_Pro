@@ -1,57 +1,43 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
-  Users,
-  CalendarCheck,
-  CalendarClock,
-  DollarSign,
-  TrendingUp,
-  AlertCircle,
+  Users, CalendarCheck, CalendarClock, DollarSign, TrendingUp, AlertCircle, TrendingDown,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  LineChart, Line, PieChart, Pie, Cell,
+} from "recharts";
 
-const container = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
-};
+const container = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } };
+const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
 
-const item = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
-};
+const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))"];
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { clinicId } = useAuth();
+  const { clinicId, role } = useAuth();
+  const today = new Date().toISOString().split("T")[0];
 
   const { data: patientCount = 0 } = useQuery({
     queryKey: ["patient-count", clinicId],
     queryFn: async () => {
       if (!clinicId) return 0;
-      const { count } = await supabase
-        .from("patients")
-        .select("*", { count: "exact", head: true })
-        .eq("clinic_id", clinicId);
+      const { count } = await supabase.from("patients").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId);
       return count ?? 0;
     },
     enabled: !!clinicId,
   });
 
-  const today = new Date().toISOString().split("T")[0];
-
   const { data: todayAppointments = 0 } = useQuery({
     queryKey: ["today-appointments", clinicId, today],
     queryFn: async () => {
       if (!clinicId) return 0;
-      const { count } = await supabase
-        .from("appointments")
-        .select("*", { count: "exact", head: true })
-        .eq("clinic_id", clinicId)
-        .eq("appointment_date", today);
+      const { count } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).eq("appointment_date", today);
       return count ?? 0;
     },
     enabled: !!clinicId,
@@ -63,12 +49,7 @@ const Dashboard = () => {
       if (!clinicId) return 0;
       const endOfWeek = new Date();
       endOfWeek.setDate(endOfWeek.getDate() + 7);
-      const { count } = await supabase
-        .from("appointments")
-        .select("*", { count: "exact", head: true })
-        .eq("clinic_id", clinicId)
-        .gte("appointment_date", today)
-        .lte("appointment_date", endOfWeek.toISOString().split("T")[0]);
+      const { count } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).gte("appointment_date", today).lte("appointment_date", endOfWeek.toISOString().split("T")[0]);
       return count ?? 0;
     },
     enabled: !!clinicId,
@@ -78,65 +59,104 @@ const Dashboard = () => {
     queryKey: ["month-revenue", clinicId],
     queryFn: async () => {
       if (!clinicId) return 0;
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      const { data } = await supabase
-        .from("financial_records")
-        .select("amount")
-        .eq("clinic_id", clinicId)
-        .eq("type", "receita")
-        .gte("record_date", startOfMonth.toISOString().split("T")[0]);
+      const startOfMonth = new Date(); startOfMonth.setDate(1);
+      const { data } = await supabase.from("financial_records").select("amount").eq("clinic_id", clinicId).eq("type", "receita").gte("record_date", startOfMonth.toISOString().split("T")[0]);
       return data?.reduce((sum, r) => sum + Number(r.amount), 0) ?? 0;
     },
     enabled: !!clinicId,
   });
 
-  const stats = [
-    {
-      title: "Total Pacientes",
-      value: patientCount.toString(),
-      icon: Users,
-      color: "text-primary",
-      path: "/pacientes",
+  // Monthly evolution (last 6 months)
+  const { data: monthlyEvolution = [] } = useQuery({
+    queryKey: ["monthly-evolution", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const months: { mes: string; receita: number; despesa: number }[] = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(); d.setMonth(d.getMonth() - i); d.setDate(1);
+        const start = d.toISOString().split("T")[0];
+        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split("T")[0];
+        const { data } = await supabase.from("financial_records").select("amount, type").eq("clinic_id", clinicId).gte("record_date", start).lte("record_date", end);
+        const receita = (data ?? []).filter(r => r.type === "receita").reduce((s, r) => s + Number(r.amount), 0);
+        const despesa = (data ?? []).filter(r => r.type === "despesa").reduce((s, r) => s + Number(r.amount), 0);
+        months.push({ mes: d.toLocaleDateString("pt-BR", { month: "short" }), receita, despesa });
+      }
+      return months;
     },
-    {
-      title: "Consultas Hoje",
-      value: todayAppointments.toString(),
-      icon: CalendarCheck,
-      color: "text-accent",
-      path: "/agenda",
+    enabled: !!clinicId && role === "admin",
+  });
+
+  // Cancellation rate (last 6 months)
+  const { data: cancellationData = [] } = useQuery({
+    queryKey: ["cancellation-rate", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const result: { mes: string; taxa: number }[] = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(); d.setMonth(d.getMonth() - i); d.setDate(1);
+        const start = d.toISOString().split("T")[0];
+        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split("T")[0];
+        const { count: total } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).gte("appointment_date", start).lte("appointment_date", end);
+        const { count: cancelled } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).eq("status", "cancelado").gte("appointment_date", start).lte("appointment_date", end);
+        const rate = total && total > 0 ? Math.round(((cancelled ?? 0) / total) * 100) : 0;
+        result.push({ mes: d.toLocaleDateString("pt-BR", { month: "short" }), taxa: rate });
+      }
+      return result;
     },
-    {
-      title: "Próximos Agend.",
-      value: weekAppointments.toString(),
-      icon: CalendarClock,
-      color: "text-info",
-      path: "/agenda",
+    enabled: !!clinicId,
+  });
+
+  // Revenue by doctor
+  const { data: revenueByDoctor = [] } = useQuery({
+    queryKey: ["revenue-by-doctor", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data: appointments } = await supabase.from("appointments").select("doctor_id, services(price)").eq("clinic_id", clinicId).eq("status", "concluido");
+      if (!appointments || appointments.length === 0) return [];
+      const doctorRevenue: Record<string, number> = {};
+      appointments.forEach((a: any) => {
+        if (a.doctor_id && a.services?.price) {
+          doctorRevenue[a.doctor_id] = (doctorRevenue[a.doctor_id] || 0) + Number(a.services.price);
+        }
+      });
+      const ids = Object.keys(doctorRevenue);
+      if (ids.length === 0) return [];
+      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+      const nameMap = Object.fromEntries((profiles ?? []).map(p => [p.user_id, p.full_name]));
+      return ids.map((id, i) => ({ name: nameMap[id] || "—", value: doctorRevenue[id], color: COLORS[i % COLORS.length] }));
     },
-    {
-      title: "Receita do Mês",
-      value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
-      icon: DollarSign,
-      color: "text-success",
-      path: "/financeiro",
-    },
-  ];
+    enabled: !!clinicId && role === "admin",
+  });
 
   const { data: upcomingAppointments = [] } = useQuery({
     queryKey: ["upcoming-appointments", clinicId, today],
     queryFn: async () => {
       if (!clinicId) return [];
-      const { data } = await supabase
-        .from("appointments")
-        .select("*, patients(full_name)")
-        .eq("clinic_id", clinicId)
-        .eq("appointment_date", today)
-        .order("appointment_time", { ascending: true })
-        .limit(5);
+      const { data } = await supabase.from("appointments").select("*, patients(full_name)").eq("clinic_id", clinicId).eq("appointment_date", today).order("appointment_time", { ascending: true }).limit(5);
       return data ?? [];
     },
     enabled: !!clinicId,
   });
+
+  // Pending payments count
+  const { data: pendingCount = 0 } = useQuery({
+    queryKey: ["pending-payments", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return 0;
+      const { count } = await supabase.from("financial_records").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).eq("payment_status", "pendente");
+      return count ?? 0;
+    },
+    enabled: !!clinicId && role === "admin",
+  });
+
+  const stats = [
+    { title: "Total Pacientes", value: patientCount.toString(), icon: Users, color: "text-primary", path: "/pacientes" },
+    { title: "Consultas Hoje", value: todayAppointments.toString(), icon: CalendarCheck, color: "text-accent", path: "/agenda" },
+    { title: "Próximos Agend.", value: weekAppointments.toString(), icon: CalendarClock, color: "text-info", path: "/agenda" },
+    { title: "Receita do Mês", value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, icon: DollarSign, color: "text-success", path: "/financeiro" },
+  ];
+
+  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" };
 
   return (
     <AppLayout>
@@ -147,18 +167,10 @@ const Dashboard = () => {
         </div>
 
         {/* Stats */}
-        <motion.div
-          variants={container}
-          initial="hidden"
-          animate="show"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-        >
+        <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {stats.map((stat) => (
             <motion.div key={stat.title} variants={item}>
-              <Card
-                className="hover:shadow-md transition-shadow cursor-pointer"
-                onClick={() => navigate(stat.path)}
-              >
+              <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(stat.path)}>
                 <CardContent className="p-5">
                   <div className="flex justify-between items-start">
                     <div>
@@ -175,12 +187,81 @@ const Dashboard = () => {
           ))}
         </motion.div>
 
-        {/* Upcoming Appointments */}
+        {/* Charts Row */}
+        {role === "admin" && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Monthly Evolution */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-success" />
+                  Evolução Mensal (R$)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={monthlyEvolution}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <Tooltip contentStyle={tooltipStyle} />
+                    <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} name="Receita" />
+                    <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            {/* Revenue by Doctor */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Users className="w-4 h-4 text-accent" />
+                  Receita por Profissional
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col items-center">
+                {revenueByDoctor.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-8">Sem dados</p>
+                ) : (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
+                        {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} />))}
+                      </Pie>
+                      <Tooltip contentStyle={tooltipStyle} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Cancellation Rate */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card
-            className="cursor-pointer hover:shadow-md transition-shadow"
-            onClick={() => navigate("/agenda")}
-          >
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <TrendingDown className="w-4 h-4 text-destructive" />
+                Taxa de Cancelamento (%)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={cancellationData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Upcoming Appointments */}
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate("/agenda")}>
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <CalendarClock className="w-4 h-4 text-info" />
@@ -189,30 +270,19 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
               {upcomingAppointments.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
-                  Nenhum agendamento para hoje.
-                </p>
+                <p className="text-sm text-muted-foreground py-4 text-center">Nenhum agendamento para hoje.</p>
               ) : (
                 <div className="space-y-3">
                   {upcomingAppointments.map((apt: any) => (
-                    <div
-                      key={apt.id}
-                      className="flex items-center justify-between py-2 border-b border-border last:border-0"
-                    >
+                    <div key={apt.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
                           <span className="text-xs font-semibold text-primary">
-                            {(apt.patients?.full_name || "?")
-                              .split(" ")
-                              .map((n: string) => n[0])
-                              .join("")
-                              .slice(0, 2)}
+                            {(apt.patients?.full_name || "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
                           </span>
                         </div>
                         <div>
-                          <p className="text-sm font-medium">
-                            {apt.patients?.full_name || "Paciente"}
-                          </p>
+                          <p className="text-sm font-medium">{apt.patients?.full_name || "Paciente"}</p>
                           <p className="text-xs text-muted-foreground capitalize">{apt.status}</p>
                         </div>
                       </div>
@@ -223,7 +293,10 @@ const Dashboard = () => {
               )}
             </CardContent>
           </Card>
+        </div>
 
+        {/* Quick Actions + Pending */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -239,11 +312,7 @@ const Dashboard = () => {
                   { label: "Registros Financeiros", path: "/financeiro", icon: DollarSign },
                   { label: "Ver Relatórios", path: "/relatorios", icon: TrendingUp },
                 ].map((action) => (
-                  <button
-                    key={action.path}
-                    onClick={() => navigate(action.path)}
-                    className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted w-full text-left transition-colors"
-                  >
+                  <button key={action.path} onClick={() => navigate(action.path)} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted w-full text-left transition-colors">
                     <action.icon className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium">{action.label}</span>
                   </button>
@@ -251,6 +320,23 @@ const Dashboard = () => {
               </div>
             </CardContent>
           </Card>
+
+          {role === "admin" && pendingCount > 0 && (
+            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate("/financeiro")}>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-warning" />
+                  Pagamentos Pendentes
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-4">
+                  <p className="text-3xl font-bold text-warning">{pendingCount}</p>
+                  <p className="text-sm text-muted-foreground mt-1">registros com pagamento pendente</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </AppLayout>
