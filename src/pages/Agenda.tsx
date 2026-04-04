@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Clock, UserPlus, Stethoscope, CheckCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, UserPlus, Stethoscope, AlertTriangle, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -24,10 +24,23 @@ const statusColors: Record<string, string> = {
 const Agenda = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
+  const [filterDoctor, setFilterDoctor] = useState("todos");
   const { clinicId, role } = useAuth();
   const queryClient = useQueryClient();
 
   const selectedDateStr = currentDate.toISOString().split("T")[0];
+
+  const { data: doctors = [] } = useQuery({
+    queryKey: ["doctors-filter", clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("clinic_id", clinicId).eq("role", "medico");
+      if (!roles || roles.length === 0) return [];
+      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", roles.map(r => r.user_id));
+      return profiles ?? [];
+    },
+    enabled: !!clinicId,
+  });
 
   const { data: appointments = [], isLoading } = useQuery({
     queryKey: ["agenda-appointments", clinicId, selectedDateStr],
@@ -35,7 +48,7 @@ const Agenda = () => {
       if (!clinicId) return [];
       const { data } = await supabase
         .from("appointments")
-        .select("*, patients(full_name), services(name, price)")
+        .select("*, patients(full_name), services(name, price, duration_minutes)")
         .eq("clinic_id", clinicId)
         .eq("appointment_date", selectedDateStr)
         .order("appointment_time", { ascending: true });
@@ -57,14 +70,38 @@ const Agenda = () => {
     enabled: !!clinicId,
   });
 
+  const filteredAppointments = useMemo(() => {
+    if (filterDoctor === "todos") return appointments;
+    return appointments.filter((a: any) => a.doctor_id === filterDoctor);
+  }, [appointments, filterDoctor]);
+
+  // Conflict detection
+  const conflicts = useMemo(() => {
+    const conflictIds = new Set<string>();
+    const active = filteredAppointments.filter((a: any) => a.status !== "cancelado");
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        const a = active[i] as any;
+        const b = active[j] as any;
+        if (a.doctor_id && a.doctor_id === b.doctor_id) {
+          const aDur = a.services?.duration_minutes || 30;
+          const bDur = b.services?.duration_minutes || 30;
+          const aStart = timeToMinutes(a.appointment_time);
+          const bStart = timeToMinutes(b.appointment_time);
+          if (aStart < bStart + bDur && bStart < aStart + aDur) {
+            conflictIds.add(a.id);
+            conflictIds.add(b.id);
+          }
+        }
+      }
+    }
+    return conflictIds;
+  }, [filteredAppointments]);
+
   const updateStatus = async (id: string, newStatus: string, apt: any) => {
     const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", id);
-    if (error) {
-      toast({ title: "Erro", description: error.message, variant: "destructive" });
-      return;
-    }
+    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
 
-    // If completed, auto-generate financial record
     if (newStatus === "concluido" && apt.services?.price) {
       await supabase.from("financial_records").insert({
         clinic_id: clinicId!,
@@ -132,6 +169,30 @@ const Agenda = () => {
           </div>
         </div>
 
+        {/* Doctor Filter */}
+        {doctors.length > 0 && (
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-muted-foreground" />
+            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
+              <SelectTrigger className="w-52"><SelectValue placeholder="Filtrar por profissional" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os profissionais</SelectItem>
+                {doctors.map((d: any) => (
+                  <SelectItem key={d.user_id} value={d.user_id}>{d.full_name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        {/* Conflict Warning */}
+        {conflicts.size > 0 && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-sm text-warning">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            <span><strong>{conflicts.size / 2} conflito(s)</strong> de horário detectado(s) neste dia.</span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card>
             <CardHeader className="pb-2">
@@ -140,12 +201,8 @@ const Agenda = () => {
                   {currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
                 </CardTitle>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToPrevMonth}>
-                    <ChevronLeft className="w-4 h-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToNextMonth}>
-                    <ChevronRight className="w-4 h-4" />
-                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToPrevMonth}><ChevronLeft className="w-4 h-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToNextMonth}><ChevronRight className="w-4 h-4" /></Button>
                 </div>
               </div>
             </CardHeader>
@@ -177,73 +234,72 @@ const Agenda = () => {
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Clock className="w-4 h-4 text-info" />
-                Horários do Dia
+                Horários do Dia ({filteredAppointments.length})
               </CardTitle>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <p className="text-sm text-muted-foreground text-center py-4">Carregando...</p>
-              ) : appointments.length === 0 ? (
+              ) : filteredAppointments.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4">Nenhum agendamento para este dia.</p>
               ) : (
                 <div className="space-y-2">
-                  {appointments.map((apt: any, i: number) => (
-                    <motion.div
-                      key={apt.id}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.04 }}
-                      className="flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
-                    >
-                      <span className="text-sm font-mono font-medium text-muted-foreground w-12">
-                        {apt.appointment_time?.slice(0, 5)}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">
-                          {apt.patients?.full_name || "Paciente"}
-                        </p>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {apt.doctor_name && (
-                            <span className="text-xs text-muted-foreground flex items-center gap-1">
-                              <Stethoscope className="w-3 h-3" />
-                              {apt.doctor_name}
-                            </span>
+                  {filteredAppointments.map((apt: any, i: number) => {
+                    const hasConflict = conflicts.has(apt.id);
+                    return (
+                      <motion.div
+                        key={apt.id}
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.04 }}
+                        className={`flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/50 transition-colors ${hasConflict ? "border-warning/50 bg-warning/5" : ""}`}
+                      >
+                        <span className="text-sm font-mono font-medium text-muted-foreground w-12">
+                          {apt.appointment_time?.slice(0, 5)}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium truncate">{apt.patients?.full_name || "Paciente"}</p>
+                            {hasConflict && <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />}
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {apt.doctor_name && (
+                              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                <Stethoscope className="w-3 h-3" />{apt.doctor_name}
+                              </span>
+                            )}
+                            {apt.services?.name && (
+                              <Badge variant="outline" className="text-[10px] py-0">{apt.services.name}</Badge>
+                            )}
+                            {apt.services?.duration_minutes && (
+                              <span className="text-[10px] text-muted-foreground">{apt.services.duration_minutes}min</span>
+                            )}
+                            {apt.creator_name && (
+                              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                <UserPlus className="w-3 h-3" />{apt.creator_name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {(role === "admin" || role === "medico") && (
+                            <Select value={apt.status} onValueChange={(v) => updateStatus(apt.id, v, apt)}>
+                              <SelectTrigger className="h-7 w-[120px] text-[10px]"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="agendado">Agendado</SelectItem>
+                                <SelectItem value="confirmado">Confirmado</SelectItem>
+                                <SelectItem value="concluido">Concluído</SelectItem>
+                                <SelectItem value="cancelado">Cancelado</SelectItem>
+                              </SelectContent>
+                            </Select>
                           )}
-                          {apt.services?.name && (
-                            <Badge variant="outline" className="text-[10px] py-0">
-                              {apt.services.name}
-                            </Badge>
-                          )}
-                          {apt.creator_name && (
-                            <span className="text-xs text-muted-foreground flex items-center gap-1">
-                              <UserPlus className="w-3 h-3" />
-                              {apt.creator_name}
-                            </span>
+                          {role === "recepcionista" && (
+                            <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>{apt.status}</Badge>
                           )}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {(role === "admin" || role === "medico") && (
-                          <Select value={apt.status} onValueChange={(v) => updateStatus(apt.id, v, apt)}>
-                            <SelectTrigger className="h-7 w-[120px] text-[10px]">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="agendado">Agendado</SelectItem>
-                              <SelectItem value="confirmado">Confirmado</SelectItem>
-                              <SelectItem value="concluido">Concluído</SelectItem>
-                              <SelectItem value="cancelado">Cancelado</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        )}
-                        {role === "recepcionista" && (
-                          <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
-                            {apt.status}
-                          </Badge>
-                        )}
-                      </div>
-                    </motion.div>
-                  ))}
+                      </motion.div>
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
@@ -253,5 +309,10 @@ const Agenda = () => {
     </AppLayout>
   );
 };
+
+function timeToMinutes(time: string): number {
+  const [h, m] = (time || "00:00").split(":").map(Number);
+  return h * 60 + m;
+}
 
 export default Agenda;

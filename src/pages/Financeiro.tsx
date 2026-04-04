@@ -1,67 +1,93 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { DollarSign, TrendingUp, TrendingDown, CreditCard, ArrowUpRight } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, CreditCard, ArrowUpRight, Filter, AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NewFinancialRecordDialog } from "@/components/NewFinancialRecordDialog";
+import { toast } from "@/hooks/use-toast";
+
+const paymentMethodLabels: Record<string, string> = {
+  dinheiro: "Dinheiro",
+  pix: "PIX",
+  cartao_credito: "Cartão Crédito",
+  cartao_debito: "Cartão Débito",
+  boleto: "Boleto",
+  transferencia: "Transferência",
+};
 
 const Financeiro = () => {
   const { clinicId } = useAuth();
+  const queryClient = useQueryClient();
 
-  const startOfMonth = (() => {
-    const d = new Date();
-    d.setDate(1);
-    return d.toISOString().split("T")[0];
-  })();
+  const [dateFrom, setDateFrom] = useState(() => { const d = new Date(); d.setDate(1); return d.toISOString().split("T")[0]; });
+  const [dateTo, setDateTo] = useState(() => new Date().toISOString().split("T")[0]);
+  const [filterType, setFilterType] = useState("todos");
+  const [filterStatus, setFilterStatus] = useState("todos");
 
-  const { data: monthRecords = [] } = useQuery({
-    queryKey: ["financial-month", clinicId, startOfMonth],
+  const { data: allRecords = [] } = useQuery({
+    queryKey: ["financial-records", clinicId, dateFrom, dateTo],
     queryFn: async () => {
       if (!clinicId) return [];
       const { data } = await supabase
         .from("financial_records")
         .select("*, patients(full_name)")
         .eq("clinic_id", clinicId)
-        .gte("record_date", startOfMonth)
+        .gte("record_date", dateFrom)
+        .lte("record_date", dateTo)
         .order("record_date", { ascending: false });
       return data ?? [];
     },
     enabled: !!clinicId,
   });
 
-  const receita = monthRecords
-    .filter((r: any) => r.type === "receita")
-    .reduce((sum: number, r: any) => sum + Number(r.amount), 0);
+  const filtered = allRecords.filter((r: any) => {
+    if (filterType !== "todos" && r.type !== filterType) return false;
+    if (filterStatus !== "todos" && r.payment_status !== filterStatus) return false;
+    return true;
+  });
 
-  const despesa = monthRecords
-    .filter((r: any) => r.type === "despesa")
-    .reduce((sum: number, r: any) => sum + Number(r.amount), 0);
-
+  const receita = filtered.filter((r: any) => r.type === "receita").reduce((s: number, r: any) => s + Number(r.amount), 0);
+  const despesa = filtered.filter((r: any) => r.type === "despesa").reduce((s: number, r: any) => s + Number(r.amount), 0);
   const lucro = receita - despesa;
+  const pendingCount = filtered.filter((r: any) => r.payment_status === "pendente").length;
 
   const fmt = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
-  const latestRecords = monthRecords.slice(0, 10);
+  const togglePaymentStatus = async (id: string, currentStatus: string) => {
+    const newStatus = currentStatus === "pago" ? "pendente" : "pago";
+    const { error } = await supabase.from("financial_records").update({ payment_status: newStatus }).eq("id", id);
+    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
+    queryClient.invalidateQueries({ queryKey: ["financial-records"] });
+    queryClient.invalidateQueries({ queryKey: ["financial-month"] });
+    toast({ title: `Status atualizado para "${newStatus}"` });
+  };
 
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Financeiro</h1>
-          <p className="text-muted-foreground text-sm">Controle de receitas e despesas</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Financeiro</h1>
+            <p className="text-muted-foreground text-sm">Controle de receitas e despesas</p>
+          </div>
+          <NewFinancialRecordDialog />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardContent className="p-5">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-success/10">
-                  <TrendingUp className="w-5 h-5 text-success" />
-                </div>
+                <div className="p-2.5 rounded-xl bg-success/10"><TrendingUp className="w-5 h-5 text-success" /></div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Receita do Mês</p>
+                  <p className="text-sm text-muted-foreground">Receita</p>
                   <p className="text-xl font-bold">{fmt(receita)}</p>
                 </div>
               </div>
@@ -70,11 +96,9 @@ const Financeiro = () => {
           <Card>
             <CardContent className="p-5">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-destructive/10">
-                  <TrendingDown className="w-5 h-5 text-destructive" />
-                </div>
+                <div className="p-2.5 rounded-xl bg-destructive/10"><TrendingDown className="w-5 h-5 text-destructive" /></div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Despesas do Mês</p>
+                  <p className="text-sm text-muted-foreground">Despesas</p>
                   <p className="text-xl font-bold">{fmt(despesa)}</p>
                 </div>
               </div>
@@ -83,9 +107,7 @@ const Financeiro = () => {
           <Card>
             <CardContent className="p-5">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-primary/10">
-                  <DollarSign className="w-5 h-5 text-primary" />
-                </div>
+                <div className="p-2.5 rounded-xl bg-primary/10"><DollarSign className="w-5 h-5 text-primary" /></div>
                 <div>
                   <p className="text-sm text-muted-foreground">Lucro Líquido</p>
                   <p className="text-xl font-bold">{fmt(lucro)}</p>
@@ -93,27 +115,67 @@ const Financeiro = () => {
               </div>
             </CardContent>
           </Card>
+          <Card>
+            <CardContent className="p-5">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-warning/10"><AlertTriangle className="w-5 h-5 text-warning" /></div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Pendentes</p>
+                  <p className="text-xl font-bold">{pendingCount}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
+        {/* Filters */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Filter className="w-4 h-4 text-muted-foreground" />
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
+              <span className="text-sm text-muted-foreground">até</span>
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+              <Select value={filterType} onValueChange={setFilterType}>
+                <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="receita">Receita</SelectItem>
+                  <SelectItem value="despesa">Despesa</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
+                <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="pago">Pago</SelectItem>
+                  <SelectItem value="pendente">Pendente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Records Table */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-primary" />
-              Últimas Transações do Mês
+              Transações ({filtered.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {latestRecords.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">Nenhuma transação neste mês.</p>
+            {filtered.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">Nenhuma transação encontrada.</p>
             ) : (
               <div className="space-y-2">
-                {latestRecords.map((t: any, i: number) => (
+                {filtered.map((t: any, i: number) => (
                   <motion.div
                     key={t.id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ delay: i * 0.03 }}
-                    className="flex items-center justify-between py-2.5 border-b border-border last:border-0"
+                    transition={{ delay: i * 0.02 }}
+                    className={`flex items-center justify-between py-2.5 px-2 rounded-lg border ${t.payment_status === "pendente" ? "border-warning/30 bg-warning/5" : "border-border"}`}
                   >
                     <div className="flex items-center gap-3">
                       <div className={`w-9 h-9 rounded-full flex items-center justify-center ${t.type === "receita" ? "bg-success/10" : "bg-destructive/10"}`}>
@@ -123,19 +185,25 @@ const Financeiro = () => {
                         <p className="text-sm font-medium">{t.patients?.full_name || t.description || "—"}</p>
                         <p className="text-xs text-muted-foreground">
                           {new Date(t.record_date).toLocaleDateString("pt-BR")}
-                          {t.payment_method && ` · ${t.payment_method}`}
+                          {t.payment_method && ` · ${paymentMethodLabels[t.payment_method] || t.payment_method}`}
+                          {t.description && t.patients?.full_name && ` · ${t.description}`}
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className={`text-sm font-semibold ${t.type === "receita" ? "text-success" : "text-destructive"}`}>
-                        {t.type === "despesa" ? "- " : ""}{fmt(Number(t.amount))}
-                      </p>
-                      {t.payment_status && (
-                        <Badge variant={t.payment_status === "pago" ? "default" : "secondary"} className="text-[10px]">
-                          {t.payment_status}
-                        </Badge>
-                      )}
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className={`text-sm font-semibold ${t.type === "receita" ? "text-success" : "text-destructive"}`}>
+                          {t.type === "despesa" ? "- " : ""}{fmt(Number(t.amount))}
+                        </p>
+                      </div>
+                      <Button
+                        variant={t.payment_status === "pago" ? "default" : "secondary"}
+                        size="sm"
+                        className="text-[10px] h-6 px-2"
+                        onClick={() => togglePaymentStatus(t.id, t.payment_status)}
+                      >
+                        {t.payment_status === "pago" ? "Pago" : "Pendente"}
+                      </Button>
                     </div>
                   </motion.div>
                 ))}

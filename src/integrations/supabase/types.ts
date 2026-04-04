@@ -113,6 +113,8 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          installment_number: number | null
+          installments: number | null
           patient_id: string | null
           payment_method: string | null
           payment_status: string | null
@@ -126,6 +128,8 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          installment_number?: number | null
+          installments?: number | null
           patient_id?: string | null
           payment_method?: string | null
           payment_status?: string | null
@@ -139,6 +143,8 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          installment_number?: number | null
+          installments?: number | null
           patient_id?: string | null
           payment_method?: string | null
           payment_status?: string | null
@@ -239,6 +245,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      notifications: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          id: string
+          is_read: boolean
+          link: string | null
+          message: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          message?: string | null
+          title: string
+          type?: string
+          user_id: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          message?: string | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       patients: {
         Row: {
