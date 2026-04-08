@@ -6,6 +6,16 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
+
+const respond = (status: number, payload: Record<string, unknown>) =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: jsonHeaders,
+  });
+
+const normalizeEmail = (value: string) => value.trim().toLowerCase();
+
 async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   const [saltHex, originalHash] = storedHash.split(":");
   if (!saltHex || !originalHash) return false;
@@ -22,41 +32,78 @@ serve(async (req) => {
   }
 
   try {
-    const { email, password } = await req.json();
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    if (!email || !password) {
-      return new Response(JSON.stringify({ error: "E-mail e senha são obrigatórios" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (!supabaseUrl || !serviceRoleKey) {
+      return respond(500, { error: "Configuração do servidor incompleta" });
+    }
+
+    const { email, password } = await req.json();
+    const normalizedEmail = typeof email === "string" ? normalizeEmail(email) : "";
+
+    if (!normalizedEmail || !password) {
+      return respond(400, { error: "E-mail e senha são obrigatórios" });
     }
 
     const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+      supabaseUrl,
+      serviceRoleKey
     );
 
-    const { data: clinic, error } = await supabaseAdmin
+    let clinic: { id: string; name: string; email: string; password_hash: string } | null = null;
+
+    const { data: clinicByEmail, error } = await supabaseAdmin
       .from("clinics")
       .select("id, name, email, password_hash")
-      .eq("email", email)
+      .ilike("email", normalizedEmail)
       .maybeSingle();
 
     if (error) throw error;
 
+    clinic = clinicByEmail;
+
     if (!clinic) {
-      return new Response(JSON.stringify({ error: "Clínica não encontrada" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      const { data: usersPage, error: usersError } = await supabaseAdmin.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+
+      if (usersError) throw usersError;
+
+      const matchedUser = usersPage.users.find((user) => normalizeEmail(user.email ?? "") === normalizedEmail);
+
+      if (matchedUser) {
+        const { data: profile, error: profileError } = await supabaseAdmin
+          .from("profiles")
+          .select("clinic_id")
+          .eq("user_id", matchedUser.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+
+        if (profile?.clinic_id) {
+          const { data: clinicByProfile, error: clinicByProfileError } = await supabaseAdmin
+            .from("clinics")
+            .select("id, name, email, password_hash")
+            .eq("id", profile.clinic_id)
+            .maybeSingle();
+
+          if (clinicByProfileError) throw clinicByProfileError;
+          clinic = clinicByProfile;
+        }
+      }
+    }
+
+    if (!clinic) {
+      return respond(401, {
+        error: "Clínica não encontrada. Use o e-mail da clínica cadastrado no onboarding ou o e-mail pessoal vinculado a uma clínica.",
       });
     }
 
     const valid = await verifyPassword(password, clinic.password_hash);
     if (!valid) {
-      return new Response(JSON.stringify({ error: "Senha da clínica inválida" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return respond(401, { error: "Senha da clínica inválida" });
     }
 
     const { data: roles } = await supabaseAdmin
@@ -71,13 +118,10 @@ serve(async (req) => {
       clinicName: clinic.name,
       availableRoles,
     }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: jsonHeaders,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Erro interno";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return respond(500, { error: message });
   }
 });
