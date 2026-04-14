@@ -14,7 +14,9 @@ import {
   Stethoscope,
   UserCog,
   Briefcase,
+  Palette,
 } from "lucide-react";
+import { useBranding } from "@/contexts/BrandingContext";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -31,6 +33,7 @@ const navItems = [
   { title: "Financeiro", icon: DollarSign, path: "/financeiro" },
   { title: "Relatórios", icon: BarChart3, path: "/relatorios" },
   { title: "Usuários", icon: UserCog, path: "/usuarios" },
+  { title: "Identidade Visual", icon: Palette, path: "/identidade-visual" },
   { title: "Configurações", icon: Settings, path: "/configuracoes" },
 ];
 
@@ -44,6 +47,7 @@ export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const { role, user, clinicName, signOut } = useAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
 
   const filteredItems = navItems.filter((item) => canAccess(role, item.path));
@@ -62,9 +66,13 @@ export function AppSidebar() {
     >
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 h-16 border-b border-sidebar-border">
-        <div className="w-9 h-9 rounded-lg bg-sidebar-primary/20 flex items-center justify-center flex-shrink-0">
-          <Stethoscope className="w-5 h-5 text-sidebar-primary" />
-        </div>
+        {branding.logo_url ? (
+          <img src={branding.logo_url} alt="Logo" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
+        ) : (
+          <div className="w-9 h-9 rounded-lg bg-sidebar-primary/20 flex items-center justify-center flex-shrink-0">
+            <Stethoscope className="w-5 h-5 text-sidebar-primary" />
+          </div>
+        )}
         {!collapsed && (
           <div className="overflow-hidden">
             <h1 className="text-lg font-bold text-sidebar-primary tracking-tight">ClinicPro</h1>

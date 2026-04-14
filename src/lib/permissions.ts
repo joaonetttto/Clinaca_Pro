@@ -19,6 +19,7 @@ export const routePermissions: Record<string, AppRole[]> = {
   "/financeiro": ["admin"],
   "/relatorios": ["admin"],
   "/configuracoes": ["admin"],
+  "/identidade-visual": ["admin"],
   "/usuarios": ["admin"],
 };
 
