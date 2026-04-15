@@ -1,16 +1,28 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBranding, type BrandingConfig } from "@/contexts/BrandingContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  Palette, Upload, Eye, Save, X, LayoutDashboard, Users, CalendarDays, FileText, Stethoscope, Sun, Moon,
+  Palette, Upload, Eye, Save, X, LayoutDashboard, Users, CalendarDays, FileText,
+  Stethoscope, Sun, Moon, Info, Bell, DollarSign,
 } from "lucide-react";
 
 const DEFAULT_BRANDING: BrandingConfig = {
@@ -19,6 +31,13 @@ const DEFAULT_BRANDING: BrandingConfig = {
   secondary_color: "#10B981",
   theme: "light",
 };
+
+const PREVIEW_STATS = [
+  { label: "Pacientes", value: "128" },
+  { label: "Consultas", value: "24" },
+  { label: "Agendamentos", value: "17" },
+  { label: "Receita", value: "R$ 8.4k" },
+];
 
 export default function IdentidadeVisual() {
   const { clinicId, clinicName } = useAuth();
@@ -29,11 +48,21 @@ export default function IdentidadeVisual() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   useEffect(() => {
     setDraft(currentBranding);
     setLogoPreview(currentBranding.logo_url);
   }, [currentBranding]);
+
+  const hasChanges = useMemo(() => {
+    return (
+      draft.primary_color !== currentBranding.primary_color ||
+      draft.secondary_color !== currentBranding.secondary_color ||
+      draft.theme !== currentBranding.theme ||
+      logoFile !== null
+    );
+  }, [draft, currentBranding, logoFile]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -46,10 +75,19 @@ export default function IdentidadeVisual() {
     setLogoPreview(URL.createObjectURL(file));
   };
 
-  const handleCancel = () => {
+  const handleCancelClick = () => {
+    if (hasChanges) {
+      setShowCancelDialog(true);
+    } else {
+      toast.info("Nenhuma alteração para descartar");
+    }
+  };
+
+  const confirmCancel = () => {
     setDraft(currentBranding);
     setLogoFile(null);
     setLogoPreview(currentBranding.logo_url);
+    setShowCancelDialog(false);
     toast.info("Alterações descartadas");
   };
 
@@ -59,7 +97,6 @@ export default function IdentidadeVisual() {
     try {
       let logoUrl = draft.logo_url;
 
-      // Upload logo if changed
       if (logoFile) {
         const ext = logoFile.name.split(".").pop();
         const path = `${clinicId}/logo.${ext}`;
@@ -71,7 +108,6 @@ export default function IdentidadeVisual() {
         logoUrl = urlData.publicUrl;
       }
 
-      // Upsert branding
       const { error } = await supabase
         .from("clinic_branding")
         .upsert({
@@ -86,7 +122,7 @@ export default function IdentidadeVisual() {
 
       await refetch();
       setLogoFile(null);
-      toast.success("Identidade visual aplicada com sucesso!");
+      toast.success("Identidade visual atualizada com sucesso! As mudanças já estão visíveis para todos os usuários da clínica.");
     } catch (err: any) {
       toast.error("Erro ao salvar: " + (err.message || "Tente novamente"));
     } finally {
@@ -95,17 +131,19 @@ export default function IdentidadeVisual() {
   };
 
   const previewSidebarItems = [
-    { icon: LayoutDashboard, label: "Dashboard" },
-    { icon: Users, label: "Pacientes" },
-    { icon: CalendarDays, label: "Agenda" },
-    { icon: FileText, label: "Prontuário" },
+    { icon: LayoutDashboard, label: "Dashboard", active: true },
+    { icon: Users, label: "Pacientes", active: false },
+    { icon: CalendarDays, label: "Agenda", active: false },
+    { icon: FileText, label: "Prontuário", active: false },
+    { icon: DollarSign, label: "Financeiro", active: false },
   ];
 
   const isDark = draft.theme === "dark";
-  const previewBg = isDark ? "#1a1f2e" : "#f1f5f9";
+  const previewBg = isDark ? "#0f1219" : "#f1f5f9";
   const previewCard = isDark ? "#1e2536" : "#ffffff";
   const previewText = isDark ? "#e2e8f0" : "#1e293b";
   const previewMuted = isDark ? "#94a3b8" : "#64748b";
+  const previewBorder = isDark ? "#2d3548" : "#e2e8f0";
 
   return (
     <AppLayout>
@@ -118,6 +156,13 @@ export default function IdentidadeVisual() {
             Personalize as cores e o logo da sua clínica. As alterações só são aplicadas ao clicar em "Aplicar alterações".
           </p>
         </div>
+
+        <Alert className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30">
+          <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          <AlertDescription className="text-blue-700 dark:text-blue-300 text-sm">
+            As personalizações serão aplicadas para <strong>todos os usuários</strong> da clínica — Administradores, Médicos e Recepcionistas verão a mesma identidade visual.
+          </AlertDescription>
+        </Alert>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Configuration Panel */}
@@ -234,7 +279,7 @@ export default function IdentidadeVisual() {
                 className="rounded-xl overflow-hidden border border-border shadow-lg"
                 style={{ backgroundColor: previewBg }}
               >
-                <div className="flex h-[340px]">
+                <div className="flex h-[380px]">
                   {/* Mini Sidebar */}
                   <div
                     className="w-44 flex flex-col"
@@ -258,8 +303,8 @@ export default function IdentidadeVisual() {
                           key={i}
                           className="flex items-center gap-2 px-2 py-1.5 rounded-md text-[11px]"
                           style={{
-                            backgroundColor: i === 0 ? "rgba(255,255,255,0.15)" : "transparent",
-                            color: "rgba(255,255,255," + (i === 0 ? "1" : "0.7") + ")",
+                            backgroundColor: item.active ? "rgba(255,255,255,0.15)" : "transparent",
+                            color: item.active ? "#ffffff" : "rgba(255,255,255,0.7)",
                           }}
                         >
                           <item.icon className="w-3.5 h-3.5" />
@@ -272,25 +317,55 @@ export default function IdentidadeVisual() {
                   {/* Mini Content */}
                   <div className="flex-1 flex flex-col">
                     {/* Mini Header */}
-                    <div className="h-9 border-b flex items-center justify-end px-3" style={{ backgroundColor: previewCard, borderColor: isDark ? "#2d3548" : "#e2e8f0" }}>
-                      <div className="w-5 h-5 rounded-full" style={{ backgroundColor: draft.secondary_color, opacity: 0.5 }} />
+                    <div
+                      className="h-10 border-b flex items-center justify-between px-3"
+                      style={{ backgroundColor: previewCard, borderColor: previewBorder }}
+                    >
+                      {logoPreview ? (
+                        <img src={logoPreview} alt="" className="w-5 h-5 rounded object-contain" />
+                      ) : (
+                        <Stethoscope className="w-4 h-4" style={{ color: previewMuted }} />
+                      )}
+                      <div className="flex items-center gap-2">
+                        <Bell className="w-3.5 h-3.5" style={{ color: previewMuted }} />
+                        <div className="w-5 h-5 rounded-full" style={{ backgroundColor: draft.secondary_color, opacity: 0.6 }} />
+                      </div>
                     </div>
 
                     {/* Mini Dashboard */}
                     <div className="flex-1 p-3 space-y-2 overflow-hidden">
                       <p className="text-xs font-bold" style={{ color: previewText }}>Dashboard</p>
                       <div className="grid grid-cols-2 gap-2">
-                        {["Pacientes", "Consultas", "Agendamentos", "Receita"].map((label, i) => (
+                        {PREVIEW_STATS.map((stat, i) => (
                           <div
                             key={i}
                             className="rounded-lg p-2"
-                            style={{ backgroundColor: previewCard, border: `1px solid ${isDark ? "#2d3548" : "#e2e8f0"}` }}
+                            style={{ backgroundColor: previewCard, border: `1px solid ${previewBorder}` }}
                           >
-                            <p className="text-[9px]" style={{ color: previewMuted }}>{label}</p>
-                            <p className="text-sm font-bold" style={{ color: previewText }}>{Math.floor(Math.random() * 100)}</p>
+                            <p className="text-[9px]" style={{ color: previewMuted }}>{stat.label}</p>
+                            <p className="text-sm font-bold" style={{ color: previewText }}>{stat.value}</p>
                           </div>
                         ))}
                       </div>
+
+                      {/* Mini chart placeholder */}
+                      <div
+                        className="rounded-lg p-2 h-12 flex items-end gap-1"
+                        style={{ backgroundColor: previewCard, border: `1px solid ${previewBorder}` }}
+                      >
+                        {[40, 65, 45, 80, 55, 70, 60].map((h, i) => (
+                          <div
+                            key={i}
+                            className="flex-1 rounded-sm"
+                            style={{
+                              height: `${h}%`,
+                              backgroundColor: i % 2 === 0 ? draft.primary_color : draft.secondary_color,
+                              opacity: 0.7,
+                            }}
+                          />
+                        ))}
+                      </div>
+
                       <div className="flex gap-2 pt-1">
                         <button
                           className="px-3 py-1 rounded-md text-[10px] font-medium text-white"
@@ -315,14 +390,30 @@ export default function IdentidadeVisual() {
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-3">
-          <Button variant="outline" onClick={handleCancel} disabled={saving}>
+          <Button variant="outline" onClick={handleCancelClick} disabled={saving}>
             <X className="w-4 h-4 mr-1" /> Cancelar
           </Button>
-          <Button onClick={handleApply} disabled={saving}>
+          <Button onClick={handleApply} disabled={saving || !hasChanges}>
             <Save className="w-4 h-4 mr-1" /> {saving ? "Salvando..." : "Aplicar alterações"}
           </Button>
         </div>
       </div>
+
+      {/* Cancel Confirmation Dialog */}
+      <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você tem alterações não salvas na identidade visual. Tem certeza que deseja descartá-las?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmCancel}>Descartar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 }
