@@ -30,13 +30,36 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
-  const [clinicId, setClinicId] = useState<string | null>(localStorage.getItem("clinicId"));
-  const [clinicName, setClinicName] = useState<string | null>(localStorage.getItem("clinicName"));
+  const [clinicId, setClinicId] = useState<string | null>(null);
+  const [clinicName, setClinicName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchRole = async (userId: string) => {
-    const { data } = await supabase.rpc("get_user_role", { _user_id: userId });
-    setRole(data as AppRole | null);
+  const fetchUserData = async (userId: string) => {
+    // Fetch role
+    const { data: roleData } = await supabase.rpc("get_user_role", { _user_id: userId });
+    setRole(roleData as AppRole | null);
+
+    // Fetch clinic_id from profile
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("clinic_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const cId = profile?.clinic_id ?? null;
+    setClinicId(cId);
+
+    // Fetch clinic name
+    if (cId) {
+      const { data: clinic } = await supabase
+        .from("clinics")
+        .select("name")
+        .eq("id", cId)
+        .maybeSingle();
+      setClinicName(clinic?.name ?? null);
+    } else {
+      setClinicName(null);
+    }
   };
 
   useEffect(() => {
@@ -44,9 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async (_event, session) => {
         setSession(session);
         if (session?.user) {
-          setTimeout(() => fetchRole(session.user.id), 0);
+          setTimeout(() => fetchUserData(session.user.id), 0);
         } else {
           setRole(null);
+          setClinicId(null);
+          setClinicName(null);
         }
         setLoading(false);
       }
@@ -55,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session?.user) {
-        fetchRole(session.user.id);
+        fetchUserData(session.user.id);
       }
       setLoading(false);
     });
@@ -69,8 +94,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole(null);
     setClinicId(null);
     setClinicName(null);
-    localStorage.removeItem("clinicId");
-    localStorage.removeItem("clinicName");
   };
 
   return (
