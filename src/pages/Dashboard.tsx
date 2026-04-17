@@ -1,9 +1,10 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
-  Users, CalendarCheck, CalendarClock, DollarSign, TrendingUp, AlertCircle, TrendingDown,
+  Users, CalendarCheck, CalendarClock, DollarSign, TrendingUp, AlertCircle, TrendingDown, Plus, UserPlus, FileText,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,10 +14,17 @@ import {
   LineChart, Line, PieChart, Pie, Cell,
 } from "recharts";
 
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } };
-const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
+const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
+const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.35 } } };
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))"];
+
+const SectionTitle = ({ children, hint }: { children: React.ReactNode; hint?: string }) => (
+  <div className="flex items-baseline justify-between mb-3">
+    <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{children}</h2>
+    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+  </div>
+);
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -66,7 +74,6 @@ const Dashboard = () => {
     enabled: !!clinicId,
   });
 
-  // Monthly evolution (last 6 months)
   const { data: monthlyEvolution = [] } = useQuery({
     queryKey: ["monthly-evolution", clinicId],
     queryFn: async () => {
@@ -86,7 +93,6 @@ const Dashboard = () => {
     enabled: !!clinicId && role === "admin",
   });
 
-  // Cancellation rate (last 6 months)
   const { data: cancellationData = [] } = useQuery({
     queryKey: ["cancellation-rate", clinicId],
     queryFn: async () => {
@@ -106,7 +112,6 @@ const Dashboard = () => {
     enabled: !!clinicId,
   });
 
-  // Revenue by doctor
   const { data: revenueByDoctor = [] } = useQuery({
     queryKey: ["revenue-by-doctor", clinicId],
     queryFn: async () => {
@@ -138,7 +143,6 @@ const Dashboard = () => {
     enabled: !!clinicId,
   });
 
-  // Pending payments count
   const { data: pendingCount = 0 } = useQuery({
     queryKey: ["pending-payments", clinicId],
     queryFn: async () => {
@@ -150,131 +154,129 @@ const Dashboard = () => {
   });
 
   const stats = [
-    { title: "Total Pacientes", value: patientCount.toString(), icon: Users, color: "text-primary", path: "/pacientes" },
-    { title: "Consultas Hoje", value: todayAppointments.toString(), icon: CalendarCheck, color: "text-accent", path: "/agenda" },
-    { title: "Próximos Agend.", value: weekAppointments.toString(), icon: CalendarClock, color: "text-info", path: "/agenda" },
-    { title: "Receita do Mês", value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, icon: DollarSign, color: "text-success", path: "/financeiro" },
+    { title: "Total de Pacientes", value: patientCount.toString(), icon: Users, color: "text-primary", bg: "bg-primary/10", path: "/pacientes" },
+    { title: "Consultas Hoje", value: todayAppointments.toString(), icon: CalendarCheck, color: "text-accent", bg: "bg-accent/10", path: "/agenda" },
+    { title: "Próximos Agendamentos", value: weekAppointments.toString(), icon: CalendarClock, color: "text-info", bg: "bg-info/10", path: "/agenda" },
+    { title: "Receita do Mês", value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, icon: DollarSign, color: "text-success", bg: "bg-success/10", path: "/financeiro" },
   ];
 
   const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" };
 
   return (
     <AppLayout>
-      <div className="p-6 lg:p-8 space-y-6">
+      <div className="p-6 lg:p-8 space-y-8 max-w-[1400px] mx-auto">
+        {/* Header */}
         <div>
           <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
           <p className="text-muted-foreground text-sm">Visão geral da sua clínica</p>
         </div>
 
-        {/* Stats */}
-        <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((stat) => (
-            <motion.div key={stat.title} variants={item}>
-              <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(stat.path)}>
-                <CardContent className="p-5">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="text-sm text-muted-foreground">{stat.title}</p>
-                      <p className="text-2xl font-bold mt-1">{stat.value}</p>
-                    </div>
-                    <div className={`p-2.5 rounded-xl bg-muted ${stat.color}`}>
-                      <stat.icon className="w-5 h-5" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </motion.div>
+        {/* SEÇÃO 1: AÇÕES RÁPIDAS — destaque operacional no topo */}
+        <section>
+          <SectionTitle>Ações Rápidas</SectionTitle>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <Button
+              size="lg"
+              className="h-auto py-4 justify-start gap-3 bg-primary hover:bg-primary/90 shadow-sm"
+              onClick={() => navigate("/agenda")}
+            >
+              <div className="p-2 rounded-lg bg-primary-foreground/15">
+                <Plus className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold">Novo Agendamento</p>
+                <p className="text-xs opacity-80 font-normal">Marcar consulta</p>
+              </div>
+            </Button>
 
-        {/* Charts Row */}
-        {role === "admin" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Monthly Evolution */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-success" />
-                  Evolução Mensal (R$)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={monthlyEvolution}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} name="Receita" />
-                    <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
+            <Button
+              size="lg"
+              variant="secondary"
+              className="h-auto py-4 justify-start gap-3 shadow-sm"
+              onClick={() => navigate("/pacientes")}
+            >
+              <div className="p-2 rounded-lg bg-accent/15 text-accent">
+                <UserPlus className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold">Cadastrar Paciente</p>
+                <p className="text-xs text-muted-foreground font-normal">Novo registro</p>
+              </div>
+            </Button>
 
-            {/* Revenue by Doctor */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <Users className="w-4 h-4 text-accent" />
-                  Receita por Profissional
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col items-center">
-                {revenueByDoctor.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-8">Sem dados</p>
-                ) : (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <PieChart>
-                      <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
-                        {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} />))}
-                      </Pie>
-                      <Tooltip contentStyle={tooltipStyle} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                )}
-              </CardContent>
-            </Card>
+            <Button
+              size="lg"
+              variant="outline"
+              className="h-auto py-4 justify-start gap-3"
+              onClick={() => navigate("/financeiro")}
+            >
+              <div className="p-2 rounded-lg bg-success/10 text-success">
+                <DollarSign className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold">Financeiro</p>
+                <p className="text-xs text-muted-foreground font-normal">Lançamentos</p>
+              </div>
+            </Button>
+
+            <Button
+              size="lg"
+              variant="outline"
+              className="h-auto py-4 justify-start gap-3"
+              onClick={() => navigate("/relatorios")}
+            >
+              <div className="p-2 rounded-lg bg-info/10 text-info">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold">Relatórios</p>
+                <p className="text-xs text-muted-foreground font-normal">Análises</p>
+              </div>
+            </Button>
           </div>
-        )}
+        </section>
 
-        {/* Cancellation Rate */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <TrendingDown className="w-4 h-4 text-destructive" />
-                Taxa de Cancelamento (%)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={cancellationData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+        {/* SEÇÃO 2: VISÃO GERAL — cards principais */}
+        <section>
+          <SectionTitle>Visão Geral</SectionTitle>
+          <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {stats.map((stat) => (
+              <motion.div key={stat.title} variants={item}>
+                <Card className="hover:shadow-md transition-shadow cursor-pointer h-full" onClick={() => navigate(stat.path)}>
+                  <CardContent className="p-5">
+                    <div className="flex justify-between items-start gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground font-medium">{stat.title}</p>
+                        <p className="text-2xl font-bold mt-1 truncate">{stat.value}</p>
+                      </div>
+                      <div className={`p-2.5 rounded-xl ${stat.bg} ${stat.color} shrink-0`}>
+                        <stat.icon className="w-5 h-5" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </motion.div>
+        </section>
 
-          {/* Upcoming Appointments */}
+        {/* SEÇÃO 3: AGENDA DE HOJE — operacional */}
+        <section>
+          <SectionTitle hint="Atualizado em tempo real">Agenda de Hoje</SectionTitle>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate("/agenda")}>
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <CalendarClock className="w-4 h-4 text-info" />
-                Próximos Agendamentos de Hoje
+                Próximos Atendimentos
               </CardTitle>
             </CardHeader>
             <CardContent>
               {upcomingAppointments.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">Nenhum agendamento para hoje.</p>
+                <p className="text-sm text-muted-foreground py-6 text-center">Nenhum agendamento para hoje.</p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {upcomingAppointments.map((apt: any) => (
-                    <div key={apt.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                    <div key={apt.id} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-muted/50 transition-colors">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
                           <span className="text-xs font-semibold text-primary">
@@ -286,58 +288,141 @@ const Dashboard = () => {
                           <p className="text-xs text-muted-foreground capitalize">{apt.status}</p>
                         </div>
                       </div>
-                      <p className="text-sm font-medium">{apt.appointment_time?.slice(0, 5)}</p>
+                      <p className="text-sm font-semibold tabular-nums">{apt.appointment_time?.slice(0, 5)}</p>
                     </div>
                   ))}
                 </div>
               )}
             </CardContent>
           </Card>
-        </div>
+        </section>
 
-        {/* Quick Actions + Pending */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-warning" />
-                Ações Rápidas
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {[
-                  { label: "Cadastrar Paciente", path: "/pacientes", icon: Users },
-                  { label: "Novo Agendamento", path: "/agenda", icon: CalendarCheck },
-                  { label: "Registros Financeiros", path: "/financeiro", icon: DollarSign },
-                  { label: "Ver Relatórios", path: "/relatorios", icon: TrendingUp },
-                ].map((action) => (
-                  <button key={action.path} onClick={() => navigate(action.path)} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted w-full text-left transition-colors">
-                    <action.icon className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-medium">{action.label}</span>
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+        {/* SEÇÃO 4: GRÁFICOS PRINCIPAIS */}
+        {role === "admin" && (
+          <section>
+            <SectionTitle>Gráficos Principais</SectionTitle>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-success" />
+                    Evolução Mensal (R$)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={monthlyEvolution}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} name="Receita" />
+                      <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
 
-          {role === "admin" && pendingCount > 0 && (
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate("/financeiro")}>
-              <CardHeader className="pb-3">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold flex items-center gap-2">
+                    <TrendingDown className="w-4 h-4 text-destructive" />
+                    Taxa de Cancelamento (%)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ResponsiveContainer width="100%" height={220}>
+                    <LineChart data={cancellationData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+        )}
+
+        {/* Para não-admin: ainda mostrar só taxa de cancelamento */}
+        {role !== "admin" && (
+          <section>
+            <SectionTitle>Gráficos Principais</SectionTitle>
+            <Card>
+              <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-warning" />
-                  Pagamentos Pendentes
+                  <TrendingDown className="w-4 h-4 text-destructive" />
+                  Taxa de Cancelamento (%)
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-4">
-                  <p className="text-3xl font-bold text-warning">{pendingCount}</p>
-                  <p className="text-sm text-muted-foreground mt-1">registros com pagamento pendente</p>
-                </div>
+                <ResponsiveContainer width="100%" height={220}>
+                  <LineChart data={cancellationData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <Tooltip contentStyle={tooltipStyle} />
+                    <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
+                  </LineChart>
+                </ResponsiveContainer>
               </CardContent>
             </Card>
-          )}
-        </div>
+          </section>
+        )}
+
+        {/* SEÇÃO 5: INFORMAÇÕES SECUNDÁRIAS — admin only */}
+        {role === "admin" && (
+          <section>
+            <SectionTitle>Informações Secundárias</SectionTitle>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Card className={pendingCount > 0 ? "cursor-pointer hover:shadow-md transition-shadow border-warning/30" : ""} onClick={() => pendingCount > 0 && navigate("/financeiro")}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-warning" />
+                    Pagamentos Pendentes
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {pendingCount === 0 ? (
+                    <div className="text-center py-6">
+                      <p className="text-sm text-muted-foreground">Nenhum pagamento pendente.</p>
+                    </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      <p className="text-3xl font-bold text-warning">{pendingCount}</p>
+                      <p className="text-sm text-muted-foreground mt-1">registros aguardando pagamento</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-semibold flex items-center gap-2">
+                    <Users className="w-4 h-4 text-accent" />
+                    Receita por Profissional
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center">
+                  {revenueByDoctor.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-8">Sem dados disponíveis.</p>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={200}>
+                      <PieChart>
+                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
+                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} />))}
+                        </Pie>
+                        <Tooltip contentStyle={tooltipStyle} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+        )}
       </div>
     </AppLayout>
   );
