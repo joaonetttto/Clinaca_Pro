@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Search, Phone, Mail, Filter, UserPlus } from "lucide-react";
+import { Search, Phone, Mail, Filter, UserPlus, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import { NewPatientDialog } from "@/components/NewPatientDialog";
 const Pacientes = () => {
   const [search, setSearch] = useState("");
   const { clinicId } = useAuth();
+  const navigate = useNavigate();
 
   const { data: patients = [], isLoading } = useQuery({
     queryKey: ["patients", clinicId],
@@ -91,7 +93,10 @@ const Pacientes = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
               >
-                <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                <Card
+                  className="hover:shadow-md hover:border-primary/40 transition-all cursor-pointer"
+                  onClick={() => navigate(`/pacientes/${patient.id}`)}
+                >
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
@@ -133,6 +138,7 @@ const Pacientes = () => {
                           </div>
                         )}
                       </div>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                     </div>
                   </CardContent>
                 </Card>

@@ -9,6 +9,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Pacientes from "./pages/Pacientes";
+import PacienteDetalhes from "./pages/PacienteDetalhes";
 import Agenda from "./pages/Agenda";
 import Prontuario from "./pages/Prontuario";
 import Financeiro from "./pages/Financeiro";
@@ -34,6 +35,7 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><Dashboard /></ProtectedRoute>} />
               <Route path="/pacientes" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><Pacientes /></ProtectedRoute>} />
+              <Route path="/pacientes/:id" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><PacienteDetalhes /></ProtectedRoute>} />
               <Route path="/agenda" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><Agenda /></ProtectedRoute>} />
               <Route path="/prontuario" element={<ProtectedRoute allowedRoles={["admin", "medico"]}><Prontuario /></ProtectedRoute>} />
               <Route path="/financeiro" element={<ProtectedRoute allowedRoles={["admin"]}><Financeiro /></ProtectedRoute>} />
