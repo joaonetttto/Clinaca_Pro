@@ -10,15 +10,30 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NewAppointmentDialog } from "@/components/NewAppointmentDialog";
+import { AppointmentDetailsDialog } from "@/components/AppointmentDetailsDialog";
 import { toast } from "@/hooks/use-toast";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const statusColors: Record<string, string> = {
-  agendado: "bg-accent text-accent-foreground",
-  confirmado: "bg-info/20 text-info",
-  cancelado: "bg-destructive text-destructive-foreground",
-  concluido: "bg-success/20 text-success",
+  agendado: "bg-info/15 text-info border-info/30",
+  confirmado: "bg-primary/15 text-primary border-primary/30",
+  concluido: "bg-success/15 text-success border-success/30",
+  cancelado: "bg-destructive/15 text-destructive border-destructive/30",
+};
+
+const statusBorder: Record<string, string> = {
+  agendado: "border-l-info",
+  confirmado: "border-l-primary",
+  concluido: "border-l-success",
+  cancelado: "border-l-destructive",
+};
+
+const statusLabel: Record<string, string> = {
+  agendado: "Agendado",
+  confirmado: "Confirmado",
+  concluido: "Concluído",
+  cancelado: "Cancelado",
 };
 
 const Agenda = () => {
