@@ -10,21 +10,38 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NewAppointmentDialog } from "@/components/NewAppointmentDialog";
+import { AppointmentDetailsDialog } from "@/components/AppointmentDetailsDialog";
 import { toast } from "@/hooks/use-toast";
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const statusColors: Record<string, string> = {
-  agendado: "bg-accent text-accent-foreground",
-  confirmado: "bg-info/20 text-info",
-  cancelado: "bg-destructive text-destructive-foreground",
-  concluido: "bg-success/20 text-success",
+  agendado: "bg-info/15 text-info border-info/30",
+  confirmado: "bg-primary/15 text-primary border-primary/30",
+  concluido: "bg-success/15 text-success border-success/30",
+  cancelado: "bg-destructive/15 text-destructive border-destructive/30",
+};
+
+const statusBorder: Record<string, string> = {
+  agendado: "border-l-info",
+  confirmado: "border-l-primary",
+  concluido: "border-l-success",
+  cancelado: "border-l-destructive",
+};
+
+const statusLabel: Record<string, string> = {
+  agendado: "Agendado",
+  confirmado: "Confirmado",
+  concluido: "Concluído",
+  cancelado: "Cancelado",
 };
 
 const Agenda = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
   const [filterDoctor, setFilterDoctor] = useState("todos");
+  const [selectedApt, setSelectedApt] = useState<any | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const { clinicId, role } = useAuth();
   const queryClient = useQueryClient();
 
@@ -98,28 +115,7 @@ const Agenda = () => {
     return conflictIds;
   }, [filteredAppointments]);
 
-  const updateStatus = async (id: string, newStatus: string, apt: any) => {
-    const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", id);
-    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
-
-    if (newStatus === "concluido" && apt.services?.price) {
-      await supabase.from("financial_records").insert({
-        clinic_id: clinicId!,
-        patient_id: apt.patient_id,
-        appointment_id: apt.id,
-        amount: apt.services.price,
-        type: "receita",
-        description: apt.services?.name || "Consulta",
-        payment_status: "pendente",
-        record_date: apt.appointment_date,
-      });
-      queryClient.invalidateQueries({ queryKey: ["financial-month"] });
-      queryClient.invalidateQueries({ queryKey: ["month-revenue"] });
-    }
-
-    queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
-    toast({ title: `Status atualizado para "${newStatus}"` });
-  };
+  // updateStatus moved into AppointmentDetailsDialog
 
   const generateCalendarDays = () => {
     const year = currentDate.getFullYear();
@@ -247,14 +243,16 @@ const Agenda = () => {
                   {filteredAppointments.map((apt: any, i: number) => {
                     const hasConflict = conflicts.has(apt.id);
                     return (
-                      <motion.div
+                      <motion.button
                         key={apt.id}
+                        type="button"
                         initial={{ opacity: 0, x: -8 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.04 }}
-                        className={`flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/50 transition-colors ${hasConflict ? "border-warning/50 bg-warning/5" : ""}`}
+                        onClick={() => { setSelectedApt(apt); setDetailsOpen(true); }}
+                        className={`w-full text-left flex items-center gap-4 p-3 rounded-lg border border-l-4 hover:bg-muted/50 hover:shadow-sm transition-all ${statusBorder[apt.status] || "border-l-muted"} ${hasConflict ? "ring-1 ring-warning/40 bg-warning/5" : ""}`}
                       >
-                        <span className="text-sm font-mono font-medium text-muted-foreground w-12">
+                        <span className="text-sm font-mono font-medium text-foreground w-12">
                           {apt.appointment_time?.slice(0, 5)}
                         </span>
                         <div className="flex-1 min-w-0">
@@ -262,7 +260,7 @@ const Agenda = () => {
                             <p className="text-sm font-medium truncate">{apt.patients?.full_name || "Paciente"}</p>
                             {hasConflict && <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />}
                           </div>
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap mt-0.5">
                             {apt.doctor_name && (
                               <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Stethoscope className="w-3 h-3" />{apt.doctor_name}
@@ -281,23 +279,10 @@ const Agenda = () => {
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {(role === "admin" || role === "medico") && (
-                            <Select value={apt.status} onValueChange={(v) => updateStatus(apt.id, v, apt)}>
-                              <SelectTrigger className="h-7 w-[120px] text-[10px]"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="agendado">Agendado</SelectItem>
-                                <SelectItem value="confirmado">Confirmado</SelectItem>
-                                <SelectItem value="concluido">Concluído</SelectItem>
-                                <SelectItem value="cancelado">Cancelado</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          )}
-                          {role === "recepcionista" && (
-                            <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>{apt.status}</Badge>
-                          )}
-                        </div>
-                      </motion.div>
+                        <Badge variant="outline" className={`text-[10px] border ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
+                          {statusLabel[apt.status] || apt.status}
+                        </Badge>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -305,6 +290,12 @@ const Agenda = () => {
             </CardContent>
           </Card>
         </div>
+
+        <AppointmentDetailsDialog
+          appointment={selectedApt}
+          open={detailsOpen}
+          onOpenChange={(o) => { setDetailsOpen(o); if (!o) setSelectedApt(null); }}
+        />
       </div>
     </AppLayout>
   );
