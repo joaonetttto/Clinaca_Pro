@@ -40,6 +40,8 @@ const Agenda = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
   const [filterDoctor, setFilterDoctor] = useState("todos");
+  const [selectedApt, setSelectedApt] = useState<any | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const { clinicId, role } = useAuth();
   const queryClient = useQueryClient();
 
