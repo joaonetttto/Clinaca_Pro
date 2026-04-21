@@ -115,28 +115,7 @@ const Agenda = () => {
     return conflictIds;
   }, [filteredAppointments]);
 
-  const updateStatus = async (id: string, newStatus: string, apt: any) => {
-    const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", id);
-    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
-
-    if (newStatus === "concluido" && apt.services?.price) {
-      await supabase.from("financial_records").insert({
-        clinic_id: clinicId!,
-        patient_id: apt.patient_id,
-        appointment_id: apt.id,
-        amount: apt.services.price,
-        type: "receita",
-        description: apt.services?.name || "Consulta",
-        payment_status: "pendente",
-        record_date: apt.appointment_date,
-      });
-      queryClient.invalidateQueries({ queryKey: ["financial-month"] });
-      queryClient.invalidateQueries({ queryKey: ["month-revenue"] });
-    }
-
-    queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
-    toast({ title: `Status atualizado para "${newStatus}"` });
-  };
+  // updateStatus moved into AppointmentDetailsDialog
 
   const generateCalendarDays = () => {
     const year = currentDate.getFullYear();
