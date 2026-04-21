@@ -264,14 +264,16 @@ const Agenda = () => {
                   {filteredAppointments.map((apt: any, i: number) => {
                     const hasConflict = conflicts.has(apt.id);
                     return (
-                      <motion.div
+                      <motion.button
                         key={apt.id}
+                        type="button"
                         initial={{ opacity: 0, x: -8 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.04 }}
-                        className={`flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/50 transition-colors ${hasConflict ? "border-warning/50 bg-warning/5" : ""}`}
+                        onClick={() => { setSelectedApt(apt); setDetailsOpen(true); }}
+                        className={`w-full text-left flex items-center gap-4 p-3 rounded-lg border border-l-4 hover:bg-muted/50 hover:shadow-sm transition-all ${statusBorder[apt.status] || "border-l-muted"} ${hasConflict ? "ring-1 ring-warning/40 bg-warning/5" : ""}`}
                       >
-                        <span className="text-sm font-mono font-medium text-muted-foreground w-12">
+                        <span className="text-sm font-mono font-medium text-foreground w-12">
                           {apt.appointment_time?.slice(0, 5)}
                         </span>
                         <div className="flex-1 min-w-0">
@@ -279,7 +281,7 @@ const Agenda = () => {
                             <p className="text-sm font-medium truncate">{apt.patients?.full_name || "Paciente"}</p>
                             {hasConflict && <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />}
                           </div>
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap mt-0.5">
                             {apt.doctor_name && (
                               <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Stethoscope className="w-3 h-3" />{apt.doctor_name}
@@ -298,23 +300,10 @@ const Agenda = () => {
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {(role === "admin" || role === "medico") && (
-                            <Select value={apt.status} onValueChange={(v) => updateStatus(apt.id, v, apt)}>
-                              <SelectTrigger className="h-7 w-[120px] text-[10px]"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="agendado">Agendado</SelectItem>
-                                <SelectItem value="confirmado">Confirmado</SelectItem>
-                                <SelectItem value="concluido">Concluído</SelectItem>
-                                <SelectItem value="cancelado">Cancelado</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          )}
-                          {role === "recepcionista" && (
-                            <Badge className={`text-[10px] ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>{apt.status}</Badge>
-                          )}
-                        </div>
-                      </motion.div>
+                        <Badge variant="outline" className={`text-[10px] border ${statusColors[apt.status] || "bg-muted text-muted-foreground"}`}>
+                          {statusLabel[apt.status] || apt.status}
+                        </Badge>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -322,6 +311,12 @@ const Agenda = () => {
             </CardContent>
           </Card>
         </div>
+
+        <AppointmentDetailsDialog
+          appointment={selectedApt}
+          open={detailsOpen}
+          onOpenChange={(o) => { setDetailsOpen(o); if (!o) setSelectedApt(null); }}
+        />
       </div>
     </AppLayout>
   );
