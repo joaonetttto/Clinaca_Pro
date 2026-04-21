@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Plus, Check, ChevronsUpDown, AlertTriangle } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,9 +18,16 @@ interface Props {
   defaultDate?: string;
 }
 
+function timeToMinutes(time: string): number {
+  const [h, m] = (time || "00:00").split(":").map(Number);
+  return h * 60 + m;
+}
+
 export function NewAppointmentDialog({ defaultDate }: Props) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [patientPickerOpen, setPatientPickerOpen] = useState(false);
+  const [doctorPickerOpen, setDoctorPickerOpen] = useState(false);
   const { clinicId, user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -31,7 +41,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     notes: "",
   });
 
-  const [servicePrice, setServicePrice] = useState<number | null>(null);
+  const [servicePrice, setServicePrice] = useState<string>("");
+  const [serviceDuration, setServiceDuration] = useState<number>(30);
 
   const set = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 
@@ -84,17 +95,61 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     enabled: !!clinicId && open,
   });
 
+  // Conflict detection: fetch same-day appointments for the selected doctor
+  const { data: doctorDayAppointments = [] } = useQuery({
+    queryKey: ["doctor-day-appointments", clinicId, form.doctor_id, form.appointment_date],
+    queryFn: async () => {
+      if (!clinicId || !form.doctor_id) return [];
+      const { data } = await supabase
+        .from("appointments")
+        .select("id, appointment_time, status, services(duration_minutes)")
+        .eq("clinic_id", clinicId)
+        .eq("doctor_id", form.doctor_id)
+        .eq("appointment_date", form.appointment_date)
+        .neq("status", "cancelado");
+      return data ?? [];
+    },
+    enabled: !!clinicId && !!form.doctor_id && open,
+  });
+
+  const conflictInfo = useMemo(() => {
+    if (!form.doctor_id || !form.appointment_time) return null;
+    const newStart = timeToMinutes(form.appointment_time);
+    const newEnd = newStart + (serviceDuration || 30);
+    for (const a of doctorDayAppointments as any[]) {
+      const aStart = timeToMinutes(a.appointment_time);
+      const aDur = a.services?.duration_minutes || 30;
+      const aEnd = aStart + aDur;
+      if (newStart < aEnd && aStart < newEnd) {
+        return { time: a.appointment_time?.slice(0, 5), duration: aDur };
+      }
+    }
+    return null;
+  }, [doctorDayAppointments, form.doctor_id, form.appointment_time, serviceDuration]);
+
   const handleServiceChange = (serviceId: string) => {
     set("service_id", serviceId);
     const svc = services.find((s: any) => s.id === serviceId);
-    setServicePrice(svc?.price != null ? Number(svc.price) : null);
+    setServicePrice(svc?.price != null ? String(svc.price) : "");
+    setServiceDuration(svc?.duration_minutes ?? 30);
   };
+
+  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const selectedDoctor = doctors.find((d: any) => d.user_id === form.doctor_id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clinicId || !user) return;
     if (!form.patient_id) {
       toast({ title: "Selecione um paciente", variant: "destructive" });
+      return;
+    }
+    if (conflictInfo) {
+      toast({
+        title: "Conflito de horário",
+        description: `Este profissional já tem agendamento às ${conflictInfo.time} (${conflictInfo.duration}min). Escolha outro horário.`,
+        variant: "destructive",
+      });
       return;
     }
     setLoading(true);
@@ -118,7 +173,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
     queryClient.invalidateQueries({ queryKey: ["today-appointments"] });
     setForm({ patient_id: "", doctor_id: "", service_id: "", appointment_date: form.appointment_date, appointment_time: "08:00", status: "agendado", notes: "" });
-    setServicePrice(null);
+    setServicePrice("");
+    setServiceDuration(30);
     setOpen(false);
   };
 
@@ -135,34 +191,101 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
           <DialogTitle>Novo Agendamento</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Patient search */}
           <div>
             <Label>Paciente *</Label>
-            <Select value={form.patient_id} onValueChange={(v) => set("patient_id", v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione o paciente" />
-              </SelectTrigger>
-              <SelectContent>
-                {patients.map((p: any) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.full_name}{p.cpf ? ` (${p.cpf})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover open={patientPickerOpen} onOpenChange={setPatientPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  className="w-full justify-between font-normal"
+                >
+                  {selectedPatient ? (selectedPatient as any).full_name : "Buscar paciente..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <Command
+                  filter={(value, search) => {
+                    return value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
+                  }}
+                >
+                  <CommandInput placeholder="Digite o nome ou CPF..." />
+                  <CommandList>
+                    <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                    <CommandGroup>
+                      {patients.map((p: any) => (
+                        <CommandItem
+                          key={p.id}
+                          value={`${p.full_name} ${p.cpf ?? ""}`}
+                          onSelect={() => {
+                            set("patient_id", p.id);
+                            setPatientPickerOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
+                          <span className="flex-1">{p.full_name}</span>
+                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{p.cpf}</span>}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
 
+          {/* Doctor search */}
           <div>
             <Label>Profissional (Médico)</Label>
-            <Select value={form.doctor_id} onValueChange={(v) => set("doctor_id", v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione o profissional" />
-              </SelectTrigger>
-              <SelectContent>
-                {doctors.map((d: any) => (
-                  <SelectItem key={d.user_id} value={d.user_id}>{d.full_name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover open={doctorPickerOpen} onOpenChange={setDoctorPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  className="w-full justify-between font-normal"
+                >
+                  {selectedDoctor ? (selectedDoctor as any).full_name : "Buscar profissional..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Digite o nome..." />
+                  <CommandList>
+                    <CommandEmpty>Nenhum profissional encontrado.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="__none__"
+                        onSelect={() => {
+                          set("doctor_id", "");
+                          setDoctorPickerOpen(false);
+                        }}
+                      >
+                        <Check className={cn("mr-2 h-4 w-4", !form.doctor_id ? "opacity-100" : "opacity-0")} />
+                        <span className="text-muted-foreground">Sem profissional</span>
+                      </CommandItem>
+                      {doctors.map((d: any) => (
+                        <CommandItem
+                          key={d.user_id}
+                          value={d.full_name}
+                          onSelect={() => {
+                            set("doctor_id", d.user_id);
+                            setDoctorPickerOpen(false);
+                          }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", form.doctor_id === d.user_id ? "opacity-100" : "opacity-0")} />
+                          {d.full_name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -180,12 +303,15 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
               </Select>
             </div>
             <div>
-              <Label>Valor (R$)</Label>
+              <Label htmlFor="apt_price">Valor (R$)</Label>
               <Input
-                type="text"
-                value={servicePrice != null ? `R$ ${servicePrice.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—"}
-                disabled
-                className="bg-muted"
+                id="apt_price"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0,00"
+                value={servicePrice}
+                onChange={(e) => setServicePrice(e.target.value)}
               />
             </div>
           </div>
@@ -200,6 +326,15 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
               <Input id="apt_time" type="time" value={form.appointment_time} onChange={(e) => set("appointment_time", e.target.value)} required />
             </div>
           </div>
+
+          {conflictInfo && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-sm text-destructive">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <div>
+                <strong>Conflito de horário:</strong> este profissional já possui agendamento às {conflictInfo.time} ({conflictInfo.duration}min). Escolha outro horário.
+              </div>
+            </div>
+          )}
 
           <div>
             <Label>Status</Label>
@@ -223,7 +358,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>{loading ? "Salvando..." : "Agendar"}</Button>
+            <Button type="submit" disabled={loading || !!conflictInfo}>{loading ? "Salvando..." : "Agendar"}</Button>
           </div>
         </form>
       </DialogContent>
