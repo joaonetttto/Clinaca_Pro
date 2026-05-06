@@ -187,7 +187,7 @@ const PacienteDetalhes = () => {
                   <CardTitle className="text-base">Contato</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
-                  <InfoRow icon={Phone} label="Telefone" value={patient.phone} />
+                  <InfoRow icon={Phone} label="Telefone" value={patient.phone ? maskPhone(patient.phone) : null} />
                   <InfoRow icon={Mail} label="E-mail" value={patient.email} />
                   <InfoRow icon={MapPin} label="Endereço" value={patient.address} />
                 </CardContent>
