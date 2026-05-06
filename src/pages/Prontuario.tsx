@@ -186,7 +186,7 @@ const Prontuario = () => {
                                 <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                                 <div className="flex flex-col">
                                   <span>{p.full_name}</span>
-                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {p.cpf}</span>}
+                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {maskCPF(p.cpf)}</span>}
                                 </div>
                               </CommandItem>
                             ))}
