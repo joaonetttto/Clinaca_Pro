@@ -1,19 +1,37 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Plus, Check, ChevronsUpDown, TrendingUp, TrendingDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { maskCPF, onlyDigits } from "@/lib/masks";
+
+// Currency helpers (BRL)
+const maskBRL = (v: string) => {
+  const d = onlyDigits(v).slice(0, 12);
+  if (!d) return "";
+  const n = parseInt(d, 10) / 100;
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+const parseBRL = (v: string) => {
+  const d = onlyDigits(v);
+  return d ? parseInt(d, 10) / 100 : 0;
+};
+const fmtBRL = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function NewFinancialRecordDialog() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [patientPickerOpen, setPatientPickerOpen] = useState(false);
   const { clinicId } = useAuth();
   const queryClient = useQueryClient();
 
@@ -34,29 +52,31 @@ export function NewFinancialRecordDialog() {
     queryKey: ["patients-fin", clinicId],
     queryFn: async () => {
       if (!clinicId) return [];
-      const { data } = await supabase.from("patients").select("id, full_name").eq("clinic_id", clinicId).order("full_name");
+      const { data } = await supabase.from("patients").select("id, full_name, cpf").eq("clinic_id", clinicId).order("full_name");
       return data ?? [];
     },
     enabled: !!clinicId && open,
   });
 
+  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const totalAmount = parseBRL(form.amount);
+  const installments = Math.max(1, parseInt(form.installments) || 1);
+  const perInstallment = useMemo(() => (installments > 1 ? totalAmount / installments : totalAmount), [totalAmount, installments]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clinicId || !form.amount) return;
+    if (!clinicId || !totalAmount) return;
     setLoading(true);
 
-    const totalAmount = parseFloat(form.amount);
-    const installments = parseInt(form.installments) || 1;
-
     if (installments > 1) {
-      const perInstallment = Math.round((totalAmount / installments) * 100) / 100;
+      const per = Math.round((totalAmount / installments) * 100) / 100;
       const records = Array.from({ length: installments }, (_, i) => {
         const date = new Date(form.record_date);
         date.setMonth(date.getMonth() + i);
         return {
           clinic_id: clinicId,
           type: form.type,
-          amount: i === installments - 1 ? totalAmount - perInstallment * (installments - 1) : perInstallment,
+          amount: i === installments - 1 ? totalAmount - per * (installments - 1) : per,
           description: `${form.description || "—"} (${i + 1}/${installments})`,
           patient_id: form.patient_id || null,
           payment_method: form.payment_method || null,
@@ -83,6 +103,7 @@ export function NewFinancialRecordDialog() {
     }
 
     toast({ title: "Registro financeiro criado!" });
+    queryClient.invalidateQueries({ queryKey: ["financial-records"] });
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });
     queryClient.invalidateQueries({ queryKey: ["month-revenue"] });
     setForm({ type: "receita", amount: "", description: "", patient_id: "", payment_method: "", payment_status: "pendente", record_date: new Date().toISOString().split("T")[0], installments: "1" });
@@ -98,31 +119,99 @@ export function NewFinancialRecordDialog() {
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>Novo Registro Financeiro</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Type toggle */}
+          <div>
+            <Label>Tipo *</Label>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              <Button
+                type="button"
+                variant={form.type === "receita" ? "default" : "outline"}
+                onClick={() => set("type", "receita")}
+                className={cn("gap-2", form.type === "receita" && "bg-success text-success-foreground hover:bg-success/90")}
+              >
+                <TrendingUp className="w-4 h-4" /> Receita
+              </Button>
+              <Button
+                type="button"
+                variant={form.type === "despesa" ? "default" : "outline"}
+                onClick={() => set("type", "despesa")}
+                className={cn("gap-2", form.type === "despesa" && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
+              >
+                <TrendingDown className="w-4 h-4" /> Despesa
+              </Button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Tipo *</Label>
-              <Select value={form.type} onValueChange={(v) => set("type", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="receita">Receita</SelectItem>
-                  <SelectItem value="despesa">Despesa</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label>Valor (R$) *</Label>
+              <Input
+                inputMode="numeric"
+                placeholder="0,00"
+                value={form.amount}
+                onChange={(e) => set("amount", maskBRL(e.target.value))}
+                required
+              />
             </div>
             <div>
-              <Label>Valor (R$) *</Label>
-              <Input type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => set("amount", e.target.value)} required />
+              <Label>Parcelas</Label>
+              <Input type="number" min="1" max="24" value={form.installments} onChange={(e) => set("installments", e.target.value)} />
             </div>
           </div>
+
+          {installments > 1 && totalAmount > 0 && (
+            <div className="text-xs text-muted-foreground bg-muted/50 rounded-md px-3 py-2">
+              {installments}x de <strong className="text-foreground">{fmtBRL(perInstallment)}</strong> · Total {fmtBRL(totalAmount)}
+            </div>
+          )}
+
           <div>
             <Label>Paciente</Label>
-            <Select value={form.patient_id} onValueChange={(v) => set("patient_id", v)}>
-              <SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger>
-              <SelectContent>
-                {patients.map((p: any) => (<SelectItem key={p.id} value={p.id}>{p.full_name}</SelectItem>))}
-              </SelectContent>
-            </Select>
+            <Popover open={patientPickerOpen} onOpenChange={setPatientPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="outline" role="combobox" className="w-full justify-between font-normal">
+                  {selectedPatient ? selectedPatient.full_name : <span className="text-muted-foreground">Buscar por nome ou CPF...</span>}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <Command
+                  filter={(value, search) => {
+                    const s = search.toLowerCase();
+                    const sd = onlyDigits(search);
+                    if (value.toLowerCase().includes(s)) return 1;
+                    if (sd && value.includes(sd)) return 1;
+                    return 0;
+                  }}
+                >
+                  <CommandInput placeholder="Nome ou CPF..." />
+                  <CommandList>
+                    <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem value="__none__ sem paciente" onSelect={() => { set("patient_id", ""); setPatientPickerOpen(false); }}>
+                        <Check className={cn("mr-2 h-4 w-4", !form.patient_id ? "opacity-100" : "opacity-0")} />
+                        <span className="text-muted-foreground">Sem paciente</span>
+                      </CommandItem>
+                      {patients.map((p: any) => (
+                        <CommandItem
+                          key={p.id}
+                          value={`${p.full_name} ${p.cpf || ""}`}
+                          onSelect={() => { set("patient_id", p.id); setPatientPickerOpen(false); }}
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
+                          <div className="flex flex-col">
+                            <span>{p.full_name}</span>
+                            {p.cpf && <span className="text-xs text-muted-foreground">{maskCPF(p.cpf)}</span>}
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Forma de Pagamento</Label>
@@ -149,23 +238,20 @@ export function NewFinancialRecordDialog() {
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>Data</Label>
-              <Input type="date" value={form.record_date} onChange={(e) => set("record_date", e.target.value)} />
-            </div>
-            <div>
-              <Label>Parcelas</Label>
-              <Input type="number" min="1" max="24" value={form.installments} onChange={(e) => set("installments", e.target.value)} />
-            </div>
+
+          <div>
+            <Label>Data</Label>
+            <Input type="date" value={form.record_date} onChange={(e) => set("record_date", e.target.value)} />
           </div>
+
           <div>
             <Label>Descrição</Label>
             <Textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={2} />
           </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>{loading ? "Salvando..." : "Salvar"}</Button>
+            <Button type="submit" disabled={loading || !totalAmount}>{loading ? "Salvando..." : "Salvar"}</Button>
           </div>
         </form>
       </DialogContent>
