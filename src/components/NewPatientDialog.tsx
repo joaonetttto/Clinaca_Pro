@@ -91,7 +91,7 @@ export function NewPatientDialog() {
             </div>
             <div>
               <Label htmlFor="cpf">CPF</Label>
-              <Input id="cpf" value={form.cpf} onChange={(e) => set("cpf", e.target.value)} placeholder="000.000.000-00" />
+              <Input id="cpf" value={form.cpf} onChange={(e) => set("cpf", maskCPF(e.target.value))} placeholder="000.000.000-00" inputMode="numeric" maxLength={14} />
             </div>
             <div>
               <Label htmlFor="birth_date">Data de Nascimento</Label>
