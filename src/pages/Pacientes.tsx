@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { NewPatientDialog } from "@/components/NewPatientDialog";
+import { maskCPF, maskPhone, onlyDigits } from "@/lib/masks";
 
 const Pacientes = () => {
   const [search, setSearch] = useState("");
@@ -47,7 +48,7 @@ const Pacientes = () => {
   const filtered = patients.filter(
     (p: any) =>
       p.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.cpf && p.cpf.includes(search))
+      (p.cpf && onlyDigits(p.cpf).includes(onlyDigits(search)))
   );
 
   return (
@@ -108,7 +109,7 @@ const Pacientes = () => {
                         <div>
                           <p className="font-medium text-sm">{patient.full_name}</p>
                           {patient.cpf && (
-                            <p className="text-xs text-muted-foreground">CPF: {patient.cpf}</p>
+                            <p className="text-xs text-muted-foreground">CPF: {maskCPF(patient.cpf)}</p>
                           )}
                         </div>
                       </div>
@@ -117,7 +118,7 @@ const Pacientes = () => {
                         {patient.phone && (
                           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <Phone className="w-3 h-3" />
-                            {patient.phone}
+                            {maskPhone(patient.phone)}
                           </div>
                         )}
                         {patient.email && (

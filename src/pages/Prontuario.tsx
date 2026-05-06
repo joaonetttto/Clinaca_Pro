@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { maskCPF, onlyDigits } from "@/lib/masks";
 import { cn } from "@/lib/utils";
 
 const Prontuario = () => {
@@ -105,9 +106,10 @@ const Prontuario = () => {
 
   const filtered = records.filter((r: any) => {
     const q = search.toLowerCase();
+    const qDigits = onlyDigits(search);
     return (
       (r.patients?.full_name || "").toLowerCase().includes(q) ||
-      (r.patients?.cpf || "").toLowerCase().includes(q)
+      (qDigits && (r.patients?.cpf || "").includes(qDigits))
     );
   });
 
@@ -184,7 +186,7 @@ const Prontuario = () => {
                                 <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                                 <div className="flex flex-col">
                                   <span>{p.full_name}</span>
-                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {p.cpf}</span>}
+                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {maskCPF(p.cpf)}</span>}
                                 </div>
                               </CommandItem>
                             ))}

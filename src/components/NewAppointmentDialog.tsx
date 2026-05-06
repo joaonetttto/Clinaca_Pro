@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { maskCPF } from "@/lib/masks";
 
 interface Props {
   defaultDate?: string;
@@ -227,7 +228,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
                         >
                           <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                           <span className="flex-1">{p.full_name}</span>
-                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{p.cpf}</span>}
+                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{maskCPF(p.cpf)}</span>}
                         </CommandItem>
                       ))}
                     </CommandGroup>
