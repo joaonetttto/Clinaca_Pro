@@ -157,7 +157,7 @@ const PacienteDetalhes = () => {
                 <div className="flex-1">
                   <h1 className="text-2xl font-bold text-foreground">{patient.full_name}</h1>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
-                    {patient.cpf && <span>CPF: {patient.cpf}</span>}
+                    {patient.cpf && <span>CPF: {maskCPF(patient.cpf)}</span>}
                     {age !== null && <span>{age} anos</span>}
                     {patient.insurance && <Badge variant="secondary">{patient.insurance}</Badge>}
                   </div>
