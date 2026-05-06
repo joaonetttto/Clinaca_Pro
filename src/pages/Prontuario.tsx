@@ -106,9 +106,10 @@ const Prontuario = () => {
 
   const filtered = records.filter((r: any) => {
     const q = search.toLowerCase();
+    const qDigits = onlyDigits(search);
     return (
       (r.patients?.full_name || "").toLowerCase().includes(q) ||
-      (r.patients?.cpf || "").toLowerCase().includes(q)
+      (qDigits && (r.patients?.cpf || "").includes(qDigits))
     );
   });
 
