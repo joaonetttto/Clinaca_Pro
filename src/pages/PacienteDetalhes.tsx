@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { maskCPF, maskPhone } from "@/lib/masks";
 
 const statusColors: Record<string, string> = {
   agendado: "bg-blue-100 text-blue-700",
