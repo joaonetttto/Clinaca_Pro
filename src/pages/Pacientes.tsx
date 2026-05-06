@@ -118,7 +118,7 @@ const Pacientes = () => {
                         {patient.phone && (
                           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <Phone className="w-3 h-3" />
-                            {patient.phone}
+                            {maskPhone(patient.phone)}
                           </div>
                         )}
                         {patient.email && (
