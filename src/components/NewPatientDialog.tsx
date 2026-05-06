@@ -99,7 +99,7 @@ export function NewPatientDialog() {
             </div>
             <div>
               <Label htmlFor="phone">Telefone</Label>
-              <Input id="phone" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="(00) 00000-0000" />
+              <Input id="phone" value={form.phone} onChange={(e) => set("phone", maskPhone(e.target.value))} placeholder="(00) 00000-0000" inputMode="tel" maxLength={15} />
             </div>
             <div>
               <Label htmlFor="email">E-mail</Label>
