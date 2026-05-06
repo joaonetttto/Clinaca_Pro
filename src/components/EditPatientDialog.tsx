@@ -35,9 +35,9 @@ export function EditPatientDialog({ patient, open, onOpenChange }: EditPatientDi
     if (patient) {
       setForm({
         full_name: patient.full_name ?? "",
-        cpf: patient.cpf ?? "",
+        cpf: patient.cpf ? maskCPF(patient.cpf) : "",
         birth_date: patient.birth_date ?? "",
-        phone: patient.phone ?? "",
+        phone: patient.phone ? maskPhone(patient.phone) : "",
         email: patient.email ?? "",
         address: patient.address ?? "",
         insurance: patient.insurance ?? "",
