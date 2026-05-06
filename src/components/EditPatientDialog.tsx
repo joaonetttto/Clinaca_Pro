@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { maskCPF, maskPhone, isValidCPF, isValidPhone, onlyDigits } from "@/lib/masks";
 
 interface EditPatientDialogProps {
   patient: any;
