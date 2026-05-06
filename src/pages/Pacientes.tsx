@@ -109,7 +109,7 @@ const Pacientes = () => {
                         <div>
                           <p className="font-medium text-sm">{patient.full_name}</p>
                           {patient.cpf && (
-                            <p className="text-xs text-muted-foreground">CPF: {patient.cpf}</p>
+                            <p className="text-xs text-muted-foreground">CPF: {maskCPF(patient.cpf)}</p>
                           )}
                         </div>
                       </div>
