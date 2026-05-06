@@ -56,14 +56,22 @@ export function EditPatientDialog({ patient, open, onOpenChange }: EditPatientDi
       toast({ title: "Nome é obrigatório", variant: "destructive" });
       return;
     }
+    if (form.cpf && !isValidCPF(form.cpf)) {
+      toast({ title: "CPF inválido", description: "O CPF deve ter 11 dígitos.", variant: "destructive" });
+      return;
+    }
+    if (form.phone && !isValidPhone(form.phone)) {
+      toast({ title: "Telefone inválido", description: "O telefone deve ter 10 ou 11 dígitos.", variant: "destructive" });
+      return;
+    }
     setLoading(true);
     const { error } = await supabase
       .from("patients")
       .update({
         full_name: form.full_name.trim(),
-        cpf: form.cpf || null,
+        cpf: form.cpf ? onlyDigits(form.cpf) : null,
         birth_date: form.birth_date || null,
-        phone: form.phone || null,
+        phone: form.phone ? onlyDigits(form.phone) : null,
         email: form.email || null,
         address: form.address || null,
         insurance: form.insurance || null,
