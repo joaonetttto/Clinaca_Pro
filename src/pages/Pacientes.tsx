@@ -48,7 +48,7 @@ const Pacientes = () => {
   const filtered = patients.filter(
     (p: any) =>
       p.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.cpf && p.cpf.includes(search))
+      (p.cpf && onlyDigits(p.cpf).includes(onlyDigits(search)))
   );
 
   return (
