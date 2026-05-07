@@ -1,160 +1,372 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Users, TrendingDown, Calendar, DollarSign, Filter } from "lucide-react";
+import {
+  BarChart3, Users, TrendingDown, Calendar as CalendarIcon, DollarSign,
+  Filter, FileSpreadsheet, FileText, TrendingUp, XCircle, Wallet,
+} from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line,
+  PieChart, Pie, Cell, LineChart, Line, Legend, LabelList,
 } from "recharts";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { cn } from "@/lib/utils";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
 
-const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))"];
+const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))", "hsl(var(--success))"];
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+const fmtBRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+type RangeMode = "month" | "custom";
 
 const Relatorios = () => {
   const { clinicId } = useAuth();
-  const [months, setMonths] = useState(6);
+  const today = new Date();
+  const [mode, setMode] = useState<RangeMode>("month");
+  const [month, setMonth] = useState<number>(today.getMonth());
+  const [year, setYear] = useState<number>(today.getFullYear());
+  const [customStart, setCustomStart] = useState<Date | undefined>(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [customEnd, setCustomEnd] = useState<Date | undefined>(today);
+  const [doctorFilter, setDoctorFilter] = useState<string>("all");
 
-  // Appointments by month
-  const { data: appointmentsByMonth = [] } = useQuery({
-    queryKey: ["report-appointments", clinicId, months],
+  // Resolve range
+  const { startDate, endDate, label } = useMemo(() => {
+    if (mode === "custom" && customStart && customEnd) {
+      return {
+        startDate: format(customStart, "yyyy-MM-dd"),
+        endDate: format(customEnd, "yyyy-MM-dd"),
+        label: `${format(customStart, "dd/MM/yyyy")} a ${format(customEnd, "dd/MM/yyyy")}`,
+      };
+    }
+    const s = new Date(year, month, 1);
+    const e = new Date(year, month + 1, 0);
+    return {
+      startDate: format(s, "yyyy-MM-dd"),
+      endDate: format(e, "yyyy-MM-dd"),
+      label: `${MONTHS[month]}/${year}`,
+    };
+  }, [mode, month, year, customStart, customEnd]);
+
+  // Doctors list
+  const { data: doctors = [] } = useQuery({
+    queryKey: ["report-doctors", clinicId],
     queryFn: async () => {
       if (!clinicId) return [];
-      const result: { periodo: string; atendimentos: number }[] = [];
-      for (let i = months - 1; i >= 0; i--) {
-        const d = new Date(); d.setMonth(d.getMonth() - i); d.setDate(1);
-        const start = d.toISOString().split("T")[0];
-        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split("T")[0];
-        const { count } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).gte("appointment_date", start).lte("appointment_date", end);
-        result.push({ periodo: d.toLocaleDateString("pt-BR", { month: "short" }), atendimentos: count ?? 0 });
-      }
-      return result;
+      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("clinic_id", clinicId).eq("role", "medico" as any);
+      const ids = (roles ?? []).map(r => r.user_id);
+      if (!ids.length) return [];
+      const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+      return profs ?? [];
     },
     enabled: !!clinicId,
   });
 
-  // Revenue by doctor
-  const { data: revenueByDoctor = [] } = useQuery({
-    queryKey: ["report-revenue-doctor", clinicId],
+  // Main report data
+  const { data: report } = useQuery({
+    queryKey: ["report-main", clinicId, startDate, endDate, doctorFilter],
     queryFn: async () => {
-      if (!clinicId) return [];
-      const { data: records } = await supabase.from("financial_records").select("*, appointments(doctor_id)").eq("clinic_id", clinicId).eq("type", "receita");
-      if (!records) return [];
-      const doctorRevenue: Record<string, number> = {};
-      records.forEach((r: any) => {
-        const did = r.appointments?.doctor_id || "outros";
-        doctorRevenue[did] = (doctorRevenue[did] || 0) + Number(r.amount);
+      if (!clinicId) return null;
+      let apQuery = supabase.from("appointments").select("id, status, doctor_id, appointment_date, service_id")
+        .eq("clinic_id", clinicId).gte("appointment_date", startDate).lte("appointment_date", endDate);
+      if (doctorFilter !== "all") apQuery = apQuery.eq("doctor_id", doctorFilter);
+      const { data: appts = [] } = await apQuery;
+
+      const apptIds = (appts ?? []).map(a => a.id);
+      let finQuery = supabase.from("financial_records").select("amount, type, record_date, appointment_id, payment_status")
+        .eq("clinic_id", clinicId).gte("record_date", startDate).lte("record_date", endDate);
+      const { data: fins = [] } = await finQuery;
+
+      // Filter financials by doctor via appointment_id
+      const apptDoctorMap = new Map((appts ?? []).map(a => [a.id, a.doctor_id]));
+      const filteredFins = doctorFilter === "all"
+        ? (fins ?? [])
+        : (fins ?? []).filter(f => f.appointment_id && apptDoctorMap.get(f.appointment_id) === doctorFilter);
+
+      const totalRevenue = filteredFins.filter(f => f.type === "receita").reduce((s, f) => s + Number(f.amount), 0);
+      const totalExpense = filteredFins.filter(f => f.type === "despesa").reduce((s, f) => s + Number(f.amount), 0);
+      const totalAppointments = (appts ?? []).length;
+      const totalCancelled = (appts ?? []).filter(a => a.status === "cancelado").length;
+      const totalConcluded = (appts ?? []).filter(a => a.status === "concluido").length;
+
+      return {
+        appts: appts ?? [],
+        fins: filteredFins,
+        totalRevenue, totalExpense, totalAppointments, totalCancelled, totalConcluded,
+        profit: totalRevenue - totalExpense,
+      };
+    },
+    enabled: !!clinicId,
+  });
+
+  // Daily series (revenue + expense + appointments)
+  const dailySeries = useMemo(() => {
+    if (!report) return [];
+    const map = new Map<string, { dia: string; receita: number; despesa: number; atendimentos: number }>();
+    const start = new Date(startDate); const end = new Date(endDate);
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const k = format(d, "yyyy-MM-dd");
+      map.set(k, { dia: format(d, "dd/MM"), receita: 0, despesa: 0, atendimentos: 0 });
+    }
+    report.fins.forEach(f => {
+      const e = map.get(f.record_date as string);
+      if (e) { if (f.type === "receita") e.receita += Number(f.amount); else e.despesa += Number(f.amount); }
+    });
+    report.appts.forEach(a => {
+      const e = map.get(a.appointment_date as string);
+      if (e) e.atendimentos += 1;
+    });
+    return Array.from(map.values());
+  }, [report, startDate, endDate]);
+
+  // Revenue + appointments by doctor
+  const { data: byDoctor = [] } = useQuery({
+    queryKey: ["report-by-doctor", clinicId, startDate, endDate, doctorFilter],
+    queryFn: async () => {
+      if (!clinicId || !report) return [];
+      const counts: Record<string, { count: number; revenue: number }> = {};
+      report.appts.forEach(a => {
+        const did = a.doctor_id || "outros";
+        counts[did] = counts[did] || { count: 0, revenue: 0 };
+        counts[did].count += 1;
       });
-      const ids = Object.keys(doctorRevenue).filter(id => id !== "outros");
-      let nameMap: Record<string, string> = { outros: "Outros" };
-      if (ids.length > 0) {
-        const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
-        if (profiles) nameMap = { ...nameMap, ...Object.fromEntries(profiles.map(p => [p.user_id, p.full_name])) };
+      const apptDoctor = new Map(report.appts.map(a => [a.id, a.doctor_id || "outros"]));
+      report.fins.filter(f => f.type === "receita").forEach(f => {
+        const did = (f.appointment_id && apptDoctor.get(f.appointment_id)) || "outros";
+        counts[did] = counts[did] || { count: 0, revenue: 0 };
+        counts[did].revenue += Number(f.amount);
+      });
+      const ids = Object.keys(counts).filter(i => i !== "outros");
+      let nameMap: Record<string, string> = { outros: "Sem profissional" };
+      if (ids.length) {
+        const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+        (profs ?? []).forEach(p => { nameMap[p.user_id] = p.full_name; });
       }
-      return Object.entries(doctorRevenue).map(([id, value], i) => ({ name: nameMap[id] || "—", value, color: COLORS[i % COLORS.length] }));
+      return Object.entries(counts).map(([id, v], i) => ({
+        name: nameMap[id] || "—",
+        receita: v.revenue,
+        atendimentos: v.count,
+        color: COLORS[i % COLORS.length],
+      })).sort((a, b) => b.receita - a.receita);
     },
-    enabled: !!clinicId,
+    enabled: !!clinicId && !!report,
   });
 
-  // Cancellation rate
-  const { data: cancellationRate = [] } = useQuery({
-    queryKey: ["report-cancellation", clinicId, months],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const result: { mes: string; taxa: number }[] = [];
-      for (let i = months - 1; i >= 0; i--) {
-        const d = new Date(); d.setMonth(d.getMonth() - i); d.setDate(1);
-        const start = d.toISOString().split("T")[0];
-        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split("T")[0];
-        const { count: total } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).gte("appointment_date", start).lte("appointment_date", end);
-        const { count: cancelled } = await supabase.from("appointments").select("*", { count: "exact", head: true }).eq("clinic_id", clinicId).eq("status", "cancelado").gte("appointment_date", start).lte("appointment_date", end);
-        result.push({ mes: d.toLocaleDateString("pt-BR", { month: "short" }), taxa: total && total > 0 ? Math.round(((cancelled ?? 0) / total) * 100) : 0 });
-      }
-      return result;
-    },
-    enabled: !!clinicId,
-  });
+  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px", padding: "8px 12px" };
 
-  // Revenue by month
-  const { data: revenueByMonth = [] } = useQuery({
-    queryKey: ["report-revenue-month", clinicId, months],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const result: { mes: string; receita: number; despesa: number }[] = [];
-      for (let i = months - 1; i >= 0; i--) {
-        const d = new Date(); d.setMonth(d.getMonth() - i); d.setDate(1);
-        const start = d.toISOString().split("T")[0];
-        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split("T")[0];
-        const { data } = await supabase.from("financial_records").select("amount, type").eq("clinic_id", clinicId).gte("record_date", start).lte("record_date", end);
-        const receita = (data ?? []).filter(r => r.type === "receita").reduce((s, r) => s + Number(r.amount), 0);
-        const despesa = (data ?? []).filter(r => r.type === "despesa").reduce((s, r) => s + Number(r.amount), 0);
-        result.push({ mes: d.toLocaleDateString("pt-BR", { month: "short" }), receita, despesa });
-      }
-      return result;
-    },
-    enabled: !!clinicId,
-  });
+  // Exports
+  const exportPDF = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(16); doc.text("Relatório da Clínica", 14, 18);
+    doc.setFontSize(10); doc.text(`Período: ${label}`, 14, 26);
+    autoTable(doc, {
+      startY: 32,
+      head: [["Indicador", "Valor"]],
+      body: [
+        ["Total Faturado", fmtBRL(report?.totalRevenue ?? 0)],
+        ["Total de Despesas", fmtBRL(report?.totalExpense ?? 0)],
+        ["Lucro Estimado", fmtBRL(report?.profit ?? 0)],
+        ["Total de Atendimentos", String(report?.totalAppointments ?? 0)],
+        ["Concluídos", String(report?.totalConcluded ?? 0)],
+        ["Cancelamentos", String(report?.totalCancelled ?? 0)],
+      ],
+    });
+    autoTable(doc, {
+      head: [["Profissional", "Atendimentos", "Receita"]],
+      body: byDoctor.map(d => [d.name, String(d.atendimentos), fmtBRL(d.receita)]),
+    });
+    doc.save(`relatorio_${startDate}_${endDate}.pdf`);
+  };
 
-  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" };
+  const exportXLSX = () => {
+    const wb = XLSX.utils.book_new();
+    const resumo = [
+      ["Período", label],
+      ["Total Faturado", report?.totalRevenue ?? 0],
+      ["Total de Despesas", report?.totalExpense ?? 0],
+      ["Lucro Estimado", report?.profit ?? 0],
+      ["Total de Atendimentos", report?.totalAppointments ?? 0],
+      ["Concluídos", report?.totalConcluded ?? 0],
+      ["Cancelamentos", report?.totalCancelled ?? 0],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), "Resumo");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byDoctor.map(d => ({
+      Profissional: d.name, Atendimentos: d.atendimentos, Receita: d.receita,
+    }))), "Por Profissional");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailySeries), "Diário");
+    XLSX.writeFile(wb, `relatorio_${startDate}_${endDate}.xlsx`);
+  };
+
+  const years = Array.from({ length: 6 }, (_, i) => today.getFullYear() - i);
 
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Relatórios</h1>
-            <p className="text-muted-foreground text-sm">Indicadores e análises da clínica com dados reais</p>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Relatórios</h1>
+              <p className="text-muted-foreground text-sm">Análise da clínica · {label}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={exportPDF}><FileText className="w-4 h-4 mr-2" />PDF</Button>
+              <Button variant="outline" size="sm" onClick={exportXLSX}><FileSpreadsheet className="w-4 h-4 mr-2" />Excel</Button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">Últimos</span>
-            <Input type="number" min="1" max="12" value={months} onChange={(e) => setMonths(Math.max(1, Math.min(12, parseInt(e.target.value) || 6)))} className="w-16" />
-            <span className="text-sm text-muted-foreground">meses</span>
-          </div>
+
+          {/* Filters */}
+          <Card>
+            <CardContent className="p-4 flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground flex items-center gap-1"><Filter className="w-3 h-3" />Modo</span>
+                <Select value={mode} onValueChange={(v: RangeMode) => setMode(v)}>
+                  <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="month">Mês/Ano</SelectItem>
+                    <SelectItem value="custom">Período personalizado</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {mode === "month" ? (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Mês</span>
+                    <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+                      <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {MONTHS.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Ano</span>
+                    <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+                      <SelectTrigger className="w-[110px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Início</span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className={cn("w-[150px] justify-start", !customStart && "text-muted-foreground")}>
+                          <CalendarIcon className="w-4 h-4 mr-2" />
+                          {customStart ? format(customStart, "dd/MM/yyyy") : "Início"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar mode="single" selected={customStart} onSelect={setCustomStart} locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Fim</span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className={cn("w-[150px] justify-start", !customEnd && "text-muted-foreground")}>
+                          <CalendarIcon className="w-4 h-4 mr-2" />
+                          {customEnd ? format(customEnd, "dd/MM/yyyy") : "Fim"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar mode="single" selected={customEnd} onSelect={setCustomEnd} locale={ptBR} className={cn("p-3 pointer-events-auto")} />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </>
+              )}
+
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">Profissional</span>
+                <Select value={doctorFilter} onValueChange={setDoctorFilter}>
+                  <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os profissionais</SelectItem>
+                    {doctors.map(d => <SelectItem key={d.user_id} value={d.user_id}>{d.full_name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Summary cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <SummaryCard icon={<DollarSign className="w-5 h-5" />} label="Total Faturado" value={fmtBRL(report?.totalRevenue ?? 0)} accent="success" />
+          <SummaryCard icon={<CalendarIcon className="w-5 h-5" />} label="Atendimentos" value={String(report?.totalAppointments ?? 0)} sub={`${report?.totalConcluded ?? 0} concluídos`} accent="info" />
+          <SummaryCard icon={<XCircle className="w-5 h-5" />} label="Cancelamentos" value={String(report?.totalCancelled ?? 0)} sub={report?.totalAppointments ? `${Math.round(((report?.totalCancelled ?? 0) / report.totalAppointments) * 100)}% do total` : "—"} accent="destructive" />
+          <SummaryCard icon={<Wallet className="w-5 h-5" />} label="Lucro Estimado" value={fmtBRL(report?.profit ?? 0)} sub={`Despesas: ${fmtBRL(report?.totalExpense ?? 0)}`} accent={(report?.profit ?? 0) >= 0 ? "success" : "destructive"} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Atendimentos por Período */}
+          {/* Atendimentos diários */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-info" />Atendimentos por Período
+                <CalendarIcon className="w-4 h-4 text-info" />Atendimentos no Período
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={appointmentsByMonth}>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="periodo" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="atendimentos" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [v, "Atendimentos"]} />
+                  <Bar dataKey="atendimentos" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]}>
+                    <LabelList dataKey="atendimentos" position="top" style={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} formatter={(v: any) => v > 0 ? v : ""} />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
 
-          {/* Receita por Profissional */}
+          {/* Receita por profissional */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Users className="w-4 h-4 text-accent" />Receita por Profissional
               </CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col items-center">
-              {revenueByDoctor.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-8">Sem dados</p>
+            <CardContent>
+              {byDoctor.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-12 text-center">Sem dados no período</p>
               ) : (
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={80} dataKey="value" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
-                      {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} />))}
-                    </Pie>
-                    <Tooltip contentStyle={tooltipStyle} />
-                  </PieChart>
-                </ResponsiveContainer>
+                <div className="space-y-3">
+                  {byDoctor.map((d, i) => (
+                    <div key={i} className="space-y-1">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full" style={{ background: d.color }} />
+                          {d.name}
+                        </span>
+                        <span className="text-muted-foreground">{d.atendimentos} atend. · <strong className="text-foreground">{fmtBRL(d.receita)}</strong></span>
+                      </div>
+                      <div className="h-2 bg-muted rounded-full overflow-hidden">
+                        <div className="h-full rounded-full" style={{
+                          width: `${Math.max(2, (d.receita / Math.max(...byDoctor.map(x => x.receita), 1)) * 100)}%`,
+                          background: d.color,
+                        }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -167,36 +379,40 @@ const Relatorios = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={revenueByMonth}>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="mes" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} name="Receita" />
+                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `R$${v}`} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="receita" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} name="Receita" />
                   <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
 
-          {/* Taxa de Cancelamento */}
+          {/* Distribuição por profissional (pizza) */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <TrendingDown className="w-4 h-4 text-destructive" />Taxa de Cancelamento (%)
+                <BarChart3 className="w-4 h-4 text-warning" />Distribuição da Receita
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={cancellationRate}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="mes" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
-                </LineChart>
-              </ResponsiveContainer>
+              {byDoctor.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-12 text-center">Sem dados</p>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                      {byDoctor.map((entry, i) => (<Cell key={i} fill={entry.color} />))}
+                    </Pie>
+                    <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any, p: any) => [`${fmtBRL(Number(v))} · ${p.payload.atendimentos} atend.`, p.payload.name]} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -204,5 +420,23 @@ const Relatorios = () => {
     </AppLayout>
   );
 };
+
+const SummaryCard = ({ icon, label, value, sub, accent }: { icon: React.ReactNode; label: string; value: string; sub?: string; accent: "success" | "destructive" | "info" | "warning" }) => (
+  <Card>
+    <CardContent className="p-5 flex items-start justify-between gap-3">
+      <div className="space-y-1">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground font-medium">{label}</p>
+        <p className="text-2xl font-bold text-foreground">{value}</p>
+        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+      </div>
+      <div className={cn("p-2 rounded-lg",
+        accent === "success" && "bg-success/10 text-success",
+        accent === "destructive" && "bg-destructive/10 text-destructive",
+        accent === "info" && "bg-info/10 text-info",
+        accent === "warning" && "bg-warning/10 text-warning",
+      )}>{icon}</div>
+    </CardContent>
+  </Card>
+);
 
 export default Relatorios;
