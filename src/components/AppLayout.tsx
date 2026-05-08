@@ -1,7 +1,15 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -9,6 +17,36 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { user } = useAuth();
+  const [mustChange, setMustChange] = useState(false);
+  const [newPwd, setNewPwd] = useState("");
+  const [confirmPwd, setConfirmPwd] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from("profiles")
+      .select("must_change_password")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => setMustChange(!!data?.must_change_password));
+  }, [user?.id]);
+
+  const handleChange = async () => {
+    if (newPwd.length < 6) return toast.error("Senha mínima de 6 caracteres");
+    if (newPwd !== confirmPwd) return toast.error("As senhas não conferem");
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({ password: newPwd });
+    if (error) {
+      toast.error(error.message);
+    } else {
+      await supabase.from("profiles").update({ must_change_password: false }).eq("user_id", user!.id);
+      toast.success("Senha alterada com sucesso");
+      setMustChange(false);
+      setNewPwd(""); setConfirmPwd("");
+    }
+    setSaving(false);
+  };
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -21,6 +59,36 @@ export function AppLayout({ children }: AppLayoutProps) {
           {children}
         </main>
       </div>
+
+      <Dialog open={mustChange} onOpenChange={() => { /* blocking */ }}>
+        <DialogContent
+          className="sm:max-w-sm"
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle>Defina sua nova senha</DialogTitle>
+            <DialogDescription>
+              Por segurança, é necessário criar uma senha pessoal para continuar.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label>Nova senha</Label>
+              <Input type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} minLength={6} />
+            </div>
+            <div className="space-y-2">
+              <Label>Confirmar senha</Label>
+              <Input type="password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} minLength={6} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={handleChange} disabled={saving} className="w-full">
+              {saving ? "Salvando..." : "Salvar nova senha"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
