@@ -111,29 +111,91 @@ export type Database = {
         }
         Relationships: []
       }
+      clinic_settings: {
+        Row: {
+          appointment_interval: number
+          clinic_id: string
+          closing_time: string
+          created_at: string
+          default_appointment_duration: number
+          id: string
+          notify_cancellation: boolean
+          notify_new_appointment: boolean
+          notify_reminders: boolean
+          opening_time: string
+          updated_at: string
+          working_days: number[]
+        }
+        Insert: {
+          appointment_interval?: number
+          clinic_id: string
+          closing_time?: string
+          created_at?: string
+          default_appointment_duration?: number
+          id?: string
+          notify_cancellation?: boolean
+          notify_new_appointment?: boolean
+          notify_reminders?: boolean
+          opening_time?: string
+          updated_at?: string
+          working_days?: number[]
+        }
+        Update: {
+          appointment_interval?: number
+          clinic_id?: string
+          closing_time?: string
+          created_at?: string
+          default_appointment_duration?: number
+          id?: string
+          notify_cancellation?: boolean
+          notify_new_appointment?: boolean
+          notify_reminders?: boolean
+          opening_time?: string
+          updated_at?: string
+          working_days?: number[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_settings_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: true
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinics: {
         Row: {
+          address: string | null
+          cnpj: string | null
           created_at: string
           email: string
           id: string
           name: string
           password_hash: string
+          phone: string | null
           segment: string | null
         }
         Insert: {
+          address?: string | null
+          cnpj?: string | null
           created_at?: string
           email: string
           id?: string
           name: string
           password_hash: string
+          phone?: string | null
           segment?: string | null
         }
         Update: {
+          address?: string | null
+          cnpj?: string | null
           created_at?: string
           email?: string
           id?: string
           name?: string
           password_hash?: string
+          phone?: string | null
           segment?: string | null
         }
         Relationships: []
