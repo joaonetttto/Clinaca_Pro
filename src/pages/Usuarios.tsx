@@ -54,6 +54,7 @@ const roleBadgeVariant: Record<AppRole, "default" | "secondary" | "outline"> = {
 
 const Usuarios = () => {
   const { user: currentUser } = useAuth();
+  const { guard, canCreate } = useSubscriptionGuard();
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
