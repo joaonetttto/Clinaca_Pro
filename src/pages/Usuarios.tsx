@@ -105,6 +105,7 @@ const Usuarios = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("cadastrar novos usuários")) return;
     if (role === "admin") {
       toast.error("Cadastre como Médico/Recepcionista. Promova depois se necessário.");
       return;
