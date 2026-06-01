@@ -35,6 +35,7 @@ export function NewPatientDialog() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("cadastrar pacientes")) return;
     if (!clinicId || !user) return;
     if (!form.full_name.trim()) {
       toast({ title: "Nome é obrigatório", variant: "destructive" });
