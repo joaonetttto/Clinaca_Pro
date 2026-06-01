@@ -20,6 +20,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 import type { Database } from "@/integrations/supabase/types";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -53,6 +54,7 @@ const roleBadgeVariant: Record<AppRole, "default" | "secondary" | "outline"> = {
 
 const Usuarios = () => {
   const { user: currentUser } = useAuth();
+  const { guard, canCreate } = useSubscriptionGuard();
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -103,6 +105,7 @@ const Usuarios = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("cadastrar novos usuários")) return;
     if (role === "admin") {
       toast.error("Cadastre como Médico/Recepcionista. Promova depois se necessário.");
       return;
@@ -220,7 +223,7 @@ const Usuarios = () => {
           </div>
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2"><UserPlus className="w-4 h-4" />Novo Usuário</Button>
+              <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para cadastrar" : ""}><UserPlus className="w-4 h-4" />Novo Usuário</Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md">
               <DialogHeader><DialogTitle>Cadastrar Novo Usuário</DialogTitle></DialogHeader>

@@ -1,0 +1,102 @@
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "./AuthContext";
+
+export type SubscriptionStatus = "trial" | "ativa" | "vencida" | "cancelada";
+
+export interface Subscription {
+  id: string;
+  clinic_id: string;
+  plan: string;
+  status: SubscriptionStatus;
+  start_date: string;
+  end_date: string;
+  amount: number;
+}
+
+interface SubscriptionContextType {
+  subscription: Subscription | null;
+  loading: boolean;
+  daysRemaining: number;
+  isExpired: boolean;
+  canCreate: boolean;
+  refresh: () => Promise<void>;
+  renew: () => Promise<void>;
+}
+
+const SubscriptionContext = createContext<SubscriptionContextType>({
+  subscription: null,
+  loading: true,
+  daysRemaining: 0,
+  isExpired: false,
+  canCreate: true,
+  refresh: async () => {},
+  renew: async () => {},
+});
+
+export const useSubscription = () => useContext(SubscriptionContext);
+
+function diffDays(end: string) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const endD = new Date(end + "T00:00:00");
+  return Math.ceil((endD.getTime() - today.getTime()) / 86400000);
+}
+
+export function SubscriptionProvider({ children }: { children: ReactNode }) {
+  const { clinicId } = useAuth();
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchSub = useCallback(async () => {
+    if (!clinicId) {
+      setSubscription(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const { data } = await supabase
+      .from("subscriptions")
+      .select("*")
+      .eq("clinic_id", clinicId)
+      .maybeSingle();
+
+    if (data) {
+      let sub = data as unknown as Subscription;
+      // Auto-mark expired
+      if (sub.status !== "cancelada" && diffDays(sub.end_date) < 0 && sub.status !== "vencida") {
+        await supabase.from("subscriptions").update({ status: "vencida" }).eq("id", sub.id);
+        sub = { ...sub, status: "vencida" };
+      }
+      setSubscription(sub);
+    }
+    setLoading(false);
+  }, [clinicId]);
+
+  useEffect(() => { fetchSub(); }, [fetchSub]);
+
+  const renew = async () => {
+    if (!subscription) return;
+    const newEnd = new Date();
+    newEnd.setDate(newEnd.getDate() + 30);
+    const { error } = await supabase
+      .from("subscriptions")
+      .update({
+        status: "ativa",
+        start_date: new Date().toISOString().split("T")[0],
+        end_date: newEnd.toISOString().split("T")[0],
+      })
+      .eq("id", subscription.id);
+    if (!error) await fetchSub();
+  };
+
+  const daysRemaining = subscription ? diffDays(subscription.end_date) : 0;
+  const isExpired = subscription?.status === "vencida" || subscription?.status === "cancelada";
+  const canCreate = !isExpired;
+
+  return (
+    <SubscriptionContext.Provider value={{ subscription, loading, daysRemaining, isExpired, canCreate, refresh: fetchSub, renew }}>
+      {children}
+    </SubscriptionContext.Provider>
+  );
+}

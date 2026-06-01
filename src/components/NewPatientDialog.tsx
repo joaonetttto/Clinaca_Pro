@@ -10,12 +10,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF, maskPhone, isValidCPF, isValidPhone, onlyDigits } from "@/lib/masks";
+import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 
 export function NewPatientDialog() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const { clinicId, user } = useAuth();
   const queryClient = useQueryClient();
+  const { guard, canCreate } = useSubscriptionGuard();
 
   const [form, setForm] = useState({
     full_name: "",
@@ -33,6 +35,7 @@ export function NewPatientDialog() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("cadastrar pacientes")) return;
     if (!clinicId || !user) return;
     if (!form.full_name.trim()) {
       toast({ title: "Nome é obrigatório", variant: "destructive" });
@@ -74,7 +77,7 @@ export function NewPatientDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para cadastrar" : ""}>
           <Plus className="w-4 h-4" />
           Novo Paciente
         </Button>

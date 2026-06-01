@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF } from "@/lib/masks";
+import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 
 interface Props {
   defaultDate?: string;
@@ -31,6 +32,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
   const [doctorPickerOpen, setDoctorPickerOpen] = useState(false);
   const { clinicId, user } = useAuth();
   const queryClient = useQueryClient();
+  const { guard, canCreate } = useSubscriptionGuard();
 
   const [form, setForm] = useState({
     patient_id: "",
@@ -140,6 +142,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("criar agendamentos")) return;
     if (!clinicId || !user) return;
     if (!form.patient_id) {
       toast({ title: "Selecione um paciente", variant: "destructive" });
@@ -182,7 +185,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para agendar" : ""}>
           <Plus className="w-4 h-4" />
           Novo Agendamento
         </Button>

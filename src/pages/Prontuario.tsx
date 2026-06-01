@@ -20,10 +20,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF, onlyDigits } from "@/lib/masks";
 import { cn } from "@/lib/utils";
+import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 
 const Prontuario = () => {
   const { clinicId, user } = useAuth();
   const queryClient = useQueryClient();
+  const { guard, canCreate } = useSubscriptionGuard();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -85,6 +87,7 @@ const Prontuario = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("criar prontuários")) return;
     if (!clinicId || !user || !form.patient_id) return;
     setSaving(true);
     const { error } = await supabase.from("medical_records").insert({
@@ -144,7 +147,7 @@ const Prontuario = () => {
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2"><Plus className="w-4 h-4" />Novo Registro</Button>
+              <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para criar" : ""}><Plus className="w-4 h-4" />Novo Registro</Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader><DialogTitle>Novo Registro de Prontuário</DialogTitle></DialogHeader>

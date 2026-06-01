@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSubscription } from "@/contexts/SubscriptionContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -10,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { AlertTriangle } from "lucide-react";
+import { Link } from "react-router-dom";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -17,6 +20,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { user } = useAuth();
+  const { isExpired, subscription } = useSubscription();
   const [mustChange, setMustChange] = useState(false);
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
@@ -52,6 +56,18 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="flex min-h-screen w-full bg-background">
       <AppSidebar />
       <div className="flex-1 flex flex-col overflow-auto">
+        {isExpired && subscription && (
+          <div className="bg-destructive/10 border-b border-destructive/30 px-6 py-2 flex items-center justify-between gap-3 text-sm">
+            <div className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="font-medium">Sua assinatura está vencida.</span>
+              <span className="text-muted-foreground hidden sm:inline">Algumas ações estão bloqueadas até a renovação.</span>
+            </div>
+            <Link to="/minha-assinatura">
+              <Button size="sm" variant="destructive">Renovar Assinatura</Button>
+            </Link>
+          </div>
+        )}
         <header className="h-14 border-b border-border bg-card flex items-center justify-end px-6 sticky top-0 z-10">
           <NotificationBell />
         </header>
