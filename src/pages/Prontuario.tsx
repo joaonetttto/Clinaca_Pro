@@ -147,7 +147,7 @@ const Prontuario = () => {
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2"><Plus className="w-4 h-4" />Novo Registro</Button>
+              <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para criar" : ""}><Plus className="w-4 h-4" />Novo Registro</Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader><DialogTitle>Novo Registro de Prontuário</DialogTitle></DialogHeader>
