@@ -17,6 +17,7 @@ export function NewPatientDialog() {
   const [loading, setLoading] = useState(false);
   const { clinicId, user } = useAuth();
   const queryClient = useQueryClient();
+  const { guard, canCreate } = useSubscriptionGuard();
 
   const [form, setForm] = useState({
     full_name: "",
