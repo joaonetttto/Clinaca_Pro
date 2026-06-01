@@ -35,6 +35,7 @@ const navItems = [
   { title: "Relatórios", icon: BarChart3, path: "/relatorios" },
   { title: "Usuários", icon: UserCog, path: "/usuarios" },
   { title: "Identidade Visual", icon: Palette, path: "/identidade-visual" },
+  { title: "Minha Assinatura", icon: CreditCard, path: "/minha-assinatura" },
   { title: "Configurações", icon: Settings, path: "/configuracoes" },
 ];
 
