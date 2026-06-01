@@ -142,6 +142,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("criar agendamentos")) return;
     if (!clinicId || !user) return;
     if (!form.patient_id) {
       toast({ title: "Selecione um paciente", variant: "destructive" });
