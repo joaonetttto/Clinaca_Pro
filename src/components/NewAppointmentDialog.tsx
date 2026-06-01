@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF } from "@/lib/masks";
+import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 
 interface Props {
   defaultDate?: string;
