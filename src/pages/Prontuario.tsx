@@ -87,6 +87,7 @@ const Prontuario = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!guard("criar prontuários")) return;
     if (!clinicId || !user || !form.patient_id) return;
     setSaving(true);
     const { error } = await supabase.from("medical_records").insert({
