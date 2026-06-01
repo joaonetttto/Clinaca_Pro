@@ -223,7 +223,7 @@ const Usuarios = () => {
           </div>
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2"><UserPlus className="w-4 h-4" />Novo Usuário</Button>
+              <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para cadastrar" : ""}><UserPlus className="w-4 h-4" />Novo Usuário</Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md">
               <DialogHeader><DialogTitle>Cadastrar Novo Usuário</DialogTitle></DialogHeader>
