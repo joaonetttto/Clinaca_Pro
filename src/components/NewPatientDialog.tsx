@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF, maskPhone, isValidCPF, isValidPhone, onlyDigits } from "@/lib/masks";
+import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 
 export function NewPatientDialog() {
   const [open, setOpen] = useState(false);
