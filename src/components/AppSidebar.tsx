@@ -15,6 +15,7 @@ import {
   UserCog,
   Briefcase,
   Palette,
+  CreditCard,
 } from "lucide-react";
 import { useBranding } from "@/contexts/BrandingContext";
 import { cn } from "@/lib/utils";
