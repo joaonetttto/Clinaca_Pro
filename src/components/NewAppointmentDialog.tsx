@@ -32,6 +32,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
   const [doctorPickerOpen, setDoctorPickerOpen] = useState(false);
   const { clinicId, user } = useAuth();
   const queryClient = useQueryClient();
+  const { guard, canCreate } = useSubscriptionGuard();
 
   const [form, setForm] = useState({
     patient_id: "",
