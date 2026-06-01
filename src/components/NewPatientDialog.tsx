@@ -77,7 +77,7 @@ export function NewPatientDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2" disabled={!canCreate} title={!canCreate ? "Assinatura vencida — renove para cadastrar" : ""}>
           <Plus className="w-4 h-4" />
           Novo Paciente
         </Button>
