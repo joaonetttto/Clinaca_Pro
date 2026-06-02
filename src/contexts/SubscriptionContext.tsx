@@ -77,17 +77,32 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
   const renew = async () => {
     if (!subscription) return;
+    const today = new Date();
     const newEnd = new Date();
     newEnd.setDate(newEnd.getDate() + 30);
     const { error } = await supabase
       .from("subscriptions")
       .update({
         status: "ativa",
-        start_date: new Date().toISOString().split("T")[0],
+        start_date: today.toISOString().split("T")[0],
         end_date: newEnd.toISOString().split("T")[0],
       })
       .eq("id", subscription.id);
-    if (!error) await fetchSub();
+    if (!error) {
+      const monthYear = today.toLocaleDateString("pt-BR", { month: "2-digit", year: "numeric" });
+      await supabase.from("subscription_payments").insert({
+        subscription_id: subscription.id,
+        clinic_id: subscription.clinic_id,
+        amount: subscription.amount,
+        status: "paga",
+        payment_method: "Cartão de Crédito",
+        reference: `Mensalidade ${monthYear}`,
+        billing_date: today.toISOString().split("T")[0],
+        paid_at: today.toISOString(),
+        gateway: "simulado",
+      });
+      await fetchSub();
+    }
   };
 
   const daysRemaining = subscription ? diffDays(subscription.end_date) : 0;

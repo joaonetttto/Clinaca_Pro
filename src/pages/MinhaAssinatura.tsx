@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CreditCard, Calendar, CheckCircle2, AlertTriangle, Clock, RefreshCw, Sparkles } from "lucide-react";
+import { PaymentHistory } from "@/components/PaymentHistory";
 import { toast } from "sonner";
 import { useState } from "react";
 
@@ -157,6 +158,8 @@ export default function MinhaAssinatura() {
             ))}
           </CardContent>
         </Card>
+
+        <PaymentHistory />
       </div>
     </AppLayout>
   );
