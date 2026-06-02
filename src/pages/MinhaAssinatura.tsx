@@ -157,6 +157,8 @@ export default function MinhaAssinatura() {
             ))}
           </CardContent>
         </Card>
+
+        <PaymentHistory />
       </div>
     </AppLayout>
   );
