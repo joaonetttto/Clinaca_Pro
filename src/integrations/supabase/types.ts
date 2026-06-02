@@ -518,6 +518,57 @@ export type Database = {
           },
         ]
       }
+      subscription_payments: {
+        Row: {
+          amount: number
+          billing_date: string
+          clinic_id: string
+          created_at: string
+          gateway: string | null
+          gateway_transaction_id: string | null
+          id: string
+          notes: string | null
+          paid_at: string | null
+          payment_method: string | null
+          reference: string | null
+          status: string
+          subscription_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount?: number
+          billing_date?: string
+          clinic_id: string
+          created_at?: string
+          gateway?: string | null
+          gateway_transaction_id?: string | null
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          reference?: string | null
+          status?: string
+          subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          billing_date?: string
+          clinic_id?: string
+          created_at?: string
+          gateway?: string | null
+          gateway_transaction_id?: string | null
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          reference?: string | null
+          status?: string
+          subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           amount: number
