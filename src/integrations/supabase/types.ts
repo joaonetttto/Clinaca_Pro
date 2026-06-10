@@ -167,6 +167,7 @@ export type Database = {
       clinics: {
         Row: {
           address: string | null
+          blocked: boolean
           cnpj: string | null
           created_at: string
           email: string
@@ -178,6 +179,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          blocked?: boolean
           cnpj?: string | null
           created_at?: string
           email: string
@@ -189,6 +191,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          blocked?: boolean
           cnpj?: string | null
           created_at?: string
           email?: string
@@ -651,10 +654,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       update_updated_at_column: { Args: never; Returns: boolean }
     }
     Enums: {
-      app_role: "admin" | "medico" | "recepcionista"
+      app_role: "admin" | "medico" | "recepcionista" | "super_admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -782,7 +786,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "medico", "recepcionista"],
+      app_role: ["admin", "medico", "recepcionista", "super_admin"],
     },
   },
 } as const

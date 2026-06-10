@@ -16,6 +16,7 @@ import {
   Briefcase,
   Palette,
   CreditCard,
+  Building2,
 } from "lucide-react";
 import { useBranding } from "@/contexts/BrandingContext";
 import { cn } from "@/lib/utils";
@@ -37,12 +38,14 @@ const navItems = [
   { title: "Identidade Visual", icon: Palette, path: "/identidade-visual" },
   { title: "Minha Assinatura", icon: CreditCard, path: "/minha-assinatura" },
   { title: "Configurações", icon: Settings, path: "/configuracoes" },
+  { title: "Admin SaaS", icon: Building2, path: "/admin-saas" },
 ];
 
 const roleLabels: Record<string, string> = {
   admin: "Administrador",
   medico: "Médico",
   recepcionista: "Recepcionista",
+  super_admin: "Super Admin",
 };
 
 export function AppSidebar() {

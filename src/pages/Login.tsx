@@ -38,10 +38,10 @@ const Login = () => {
   const [signupAdminPassword, setSignupAdminPassword] = useState("");
 
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { session, role } = useAuth();
 
   if (session) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={role === "super_admin" ? "/admin-saas" : "/dashboard"} replace />;
   }
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -51,7 +51,7 @@ const Login = () => {
     if (error) {
       toast.error("E-mail ou senha inválidos.");
     } else {
-      navigate("/dashboard");
+      // role will load via AuthContext and Navigate above will route correctly
     }
     setIsLoading(false);
   };

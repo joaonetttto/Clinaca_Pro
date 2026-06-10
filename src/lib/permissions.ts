@@ -22,6 +22,7 @@ export const routePermissions: Record<string, AppRole[]> = {
   "/identidade-visual": ["admin"],
   "/usuarios": ["admin"],
   "/minha-assinatura": ["admin"],
+  "/admin-saas": ["super_admin"],
 };
 
 export function canAccess(role: AppRole | null, path: string): boolean {
