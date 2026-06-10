@@ -40,16 +40,19 @@ const roleLabels: Record<AppRole, string> = {
   admin: "Administrador",
   medico: "Médico",
   recepcionista: "Recepcionista",
+  super_admin: "Super Admin",
 };
 const roleIcons: Record<AppRole, typeof ShieldCheck> = {
   admin: ShieldCheck,
   medico: HeartPulse,
   recepcionista: User,
+  super_admin: ShieldCheck,
 };
 const roleBadgeVariant: Record<AppRole, "default" | "secondary" | "outline"> = {
   admin: "default",
   medico: "secondary",
   recepcionista: "outline",
+  super_admin: "default",
 };
 
 const Usuarios = () => {
