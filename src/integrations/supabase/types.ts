@@ -654,6 +654,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       update_updated_at_column: { Args: never; Returns: boolean }
     }
     Enums: {
