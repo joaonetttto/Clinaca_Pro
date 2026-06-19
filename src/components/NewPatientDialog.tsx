@@ -68,6 +68,15 @@ export function NewPatientDialog() {
       toast({ title: "Erro ao cadastrar paciente", description: error.message, variant: "destructive" });
       return;
     }
+    // Notificação automática
+    notify({
+      clinicId,
+      type: "info",
+      title: "Novo paciente cadastrado",
+      message: form.full_name.trim(),
+      link: "/pacientes",
+      prefKey: "notify_new_patient",
+    });
     toast({ title: "Paciente cadastrado com sucesso!" });
     queryClient.invalidateQueries({ queryKey: ["patients"] });
     setForm({ full_name: "", cpf: "", birth_date: "", phone: "", email: "", address: "", insurance: "", allergies: "", notes: "" });
