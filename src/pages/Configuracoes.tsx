@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { maskPhone, isValidPhone, onlyDigits } from "@/lib/masks";
+import { NotificationPreferencesDialog } from "@/components/NotificationPreferencesDialog";
 
 const SEGMENTS = ["Clínica Médica", "Odontologia", "Estética", "Fisioterapia", "Psicologia", "Veterinária", "Outro"];
 const WEEKDAYS = [
@@ -44,6 +45,7 @@ const Configuracoes = () => {
   const [openSystem, setOpenSystem] = useState(false);
   const [openPerms, setOpenPerms] = useState(false);
   const [openPwd, setOpenPwd] = useState(false);
+  const [openNotifPrefs, setOpenNotifPrefs] = useState(false);
 
   // Clinic data
   const [clinic, setClinic] = useState<any>(null);
@@ -72,6 +74,7 @@ const Configuracoes = () => {
   const cards = useMemo(() => [
     { icon: Building2, title: "Dados da Clínica", desc: "Nome, contato, endereço, CNPJ e segmento", onClick: () => setOpenClinic(true) },
     { icon: Settings, title: "Sistema", desc: "Horários, duração de consultas e notificações", onClick: () => setOpenSystem(true) },
+    { icon: Bell, title: "Notificações", desc: "Habilite ou desabilite alertas e canais", onClick: () => setOpenNotifPrefs(true) },
     { icon: Shield, title: "Permissões", desc: "Controle de acesso por tipo de usuário", onClick: () => setOpenPerms(true) },
     { icon: KeyRound, title: "Alterar Senha", desc: "Atualize sua senha de acesso", onClick: () => setOpenPwd(true) },
   ], []);
@@ -109,6 +112,7 @@ const Configuracoes = () => {
       <SystemDialog open={openSystem} onOpenChange={setOpenSystem} settings={settings} clinicId={clinicId} isAdmin={isAdmin} onSaved={loadAll} />
       <PermissionsDialog open={openPerms} onOpenChange={setOpenPerms} />
       <PasswordDialog open={openPwd} onOpenChange={setOpenPwd} />
+      <NotificationPreferencesDialog open={openNotifPrefs} onOpenChange={setOpenNotifPrefs} />
     </AppLayout>
   );
 };

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./AuthContext";
+import { notify } from "@/lib/notifications";
 
 export type SubscriptionStatus = "trial" | "ativa" | "vencida" | "cancelada";
 
@@ -63,10 +64,28 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
     if (data) {
       let sub = data as unknown as Subscription;
-      // Auto-mark expired
-      if (sub.status !== "cancelada" && diffDays(sub.end_date) < 0 && sub.status !== "vencida") {
+      const remaining = diffDays(sub.end_date);
+      // Auto-mark expired + notificação
+      if (sub.status !== "cancelada" && remaining < 0 && sub.status !== "vencida") {
         await supabase.from("subscriptions").update({ status: "vencida" }).eq("id", sub.id);
         sub = { ...sub, status: "vencida" };
+        notify({
+          clinicId: sub.clinic_id,
+          type: "alert",
+          title: "Assinatura vencida",
+          message: "Renove sua assinatura para continuar criando registros.",
+          link: "/minha-assinatura",
+          prefKey: "notify_subscription_expired",
+        });
+      } else if (sub.status !== "cancelada" && remaining >= 0 && remaining <= 3) {
+        notify({
+          clinicId: sub.clinic_id,
+          type: "alert",
+          title: "Assinatura próxima do vencimento",
+          message: `Faltam ${remaining} ${remaining === 1 ? "dia" : "dias"} para o vencimento.`,
+          link: "/minha-assinatura",
+          prefKey: "notify_subscription_expiring",
+        });
       }
       setSubscription(sub);
     }
