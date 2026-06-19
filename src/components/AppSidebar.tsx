@@ -17,6 +17,7 @@ import {
   Palette,
   CreditCard,
   Building2,
+  Bell,
 } from "lucide-react";
 import { useBranding } from "@/contexts/BrandingContext";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ const navItems = [
   { title: "Serviços", icon: Briefcase, path: "/servicos" },
   { title: "Financeiro", icon: DollarSign, path: "/financeiro" },
   { title: "Relatórios", icon: BarChart3, path: "/relatorios" },
+  { title: "Notificações", icon: Bell, path: "/notificacoes" },
   { title: "Usuários", icon: UserCog, path: "/usuarios" },
   { title: "Identidade Visual", icon: Palette, path: "/identidade-visual" },
   { title: "Minha Assinatura", icon: CreditCard, path: "/minha-assinatura" },

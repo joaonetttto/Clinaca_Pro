@@ -344,6 +344,60 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          channel_email: boolean
+          channel_sms: boolean
+          channel_system: boolean
+          channel_whatsapp: boolean
+          created_at: string
+          id: string
+          notify_appointment_cancelled: boolean
+          notify_new_appointment: boolean
+          notify_new_patient: boolean
+          notify_payment_received: boolean
+          notify_subscription_expired: boolean
+          notify_subscription_expiring: boolean
+          notify_system_alerts: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          channel_email?: boolean
+          channel_sms?: boolean
+          channel_system?: boolean
+          channel_whatsapp?: boolean
+          created_at?: string
+          id?: string
+          notify_appointment_cancelled?: boolean
+          notify_new_appointment?: boolean
+          notify_new_patient?: boolean
+          notify_payment_received?: boolean
+          notify_subscription_expired?: boolean
+          notify_subscription_expiring?: boolean
+          notify_system_alerts?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          channel_email?: boolean
+          channel_sms?: boolean
+          channel_system?: boolean
+          channel_whatsapp?: boolean
+          created_at?: string
+          id?: string
+          notify_appointment_cancelled?: boolean
+          notify_new_appointment?: boolean
+          notify_new_patient?: boolean
+          notify_payment_received?: boolean
+          notify_subscription_expired?: boolean
+          notify_subscription_expiring?: boolean
+          notify_system_alerts?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           clinic_id: string
@@ -377,6 +431,51 @@ export type Database = {
           title?: string
           type?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      patient_reminders: {
+        Row: {
+          appointment_id: string | null
+          channel: string
+          clinic_id: string
+          created_at: string
+          id: string
+          message: string | null
+          patient_id: string
+          reminder_type: string
+          scheduled_for: string | null
+          sent_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          channel?: string
+          clinic_id: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          patient_id: string
+          reminder_type: string
+          scheduled_for?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string | null
+          channel?: string
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          patient_id?: string
+          reminder_type?: string
+          scheduled_for?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
         }
         Relationships: []
       }

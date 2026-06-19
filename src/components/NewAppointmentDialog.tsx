@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF } from "@/lib/masks";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
+import { notify, createAppointmentReminders } from "@/lib/notifications";
 
 interface Props {
   defaultDate?: string;
@@ -157,7 +158,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.from("appointments").insert({
+    const { data: created, error } = await supabase.from("appointments").insert({
       clinic_id: clinicId,
       patient_id: form.patient_id,
       doctor_id: form.doctor_id || null,
@@ -167,11 +168,30 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
       notes: form.notes || null,
       created_by_user_id: user.id,
       status: form.status,
-    });
+    }).select("id").maybeSingle();
     setLoading(false);
     if (error) {
       toast({ title: "Erro ao agendar", description: error.message, variant: "destructive" });
       return;
+    }
+    // Notificação + lembretes automáticos
+    const patientName = selectedPatient?.full_name ?? "Paciente";
+    notify({
+      clinicId,
+      type: "appointment",
+      title: "Novo agendamento criado",
+      message: `${patientName} — ${form.appointment_date} às ${form.appointment_time}`,
+      link: "/agenda",
+      prefKey: "notify_new_appointment",
+    });
+    if (created?.id) {
+      createAppointmentReminders({
+        clinicId,
+        patientId: form.patient_id,
+        appointmentId: created.id,
+        appointmentDate: form.appointment_date,
+        appointmentTime: form.appointment_time,
+      });
     }
     toast({ title: "Agendamento criado com sucesso!" });
     queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });

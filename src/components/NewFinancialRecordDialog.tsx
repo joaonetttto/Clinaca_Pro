@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF, onlyDigits } from "@/lib/masks";
+import { notify } from "@/lib/notifications";
 
 // Currency helpers (BRL)
 const maskBRL = (v: string) => {
@@ -102,6 +103,16 @@ export function NewFinancialRecordDialog() {
       if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); setLoading(false); return; }
     }
 
+    if (form.payment_status === "pago") {
+      notify({
+        clinicId,
+        type: "financial",
+        title: "Pagamento realizado",
+        message: `${form.description || "Registro financeiro"} — R$ ${totalAmount.toFixed(2)}`,
+        link: "/financeiro",
+        prefKey: "notify_payment_received",
+      });
+    }
     toast({ title: "Registro financeiro criado!" });
     queryClient.invalidateQueries({ queryKey: ["financial-records"] });
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });

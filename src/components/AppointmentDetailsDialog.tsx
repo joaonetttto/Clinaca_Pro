@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { notify, cancelAppointmentReminders } from "@/lib/notifications";
 
 interface Props {
   appointment: any | null;
@@ -203,6 +204,15 @@ export function AppointmentDetailsDialog({ appointment, open, onOpenChange }: Pr
   const handleCancel = async () => {
     const { error } = await supabase.from("appointments").update({ status: "cancelado" }).eq("id", appointment.id);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
+    cancelAppointmentReminders(appointment.id);
+    notify({
+      clinicId: clinicId!,
+      type: "appointment",
+      title: "Consulta cancelada",
+      message: `${appointment.patients?.full_name ?? "Paciente"} — ${appointment.appointment_date} ${appointment.appointment_time}`,
+      link: "/agenda",
+      prefKey: "notify_appointment_cancelled",
+    });
     queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
     toast({ title: "Agendamento cancelado" });
     setConfirmCancelOpen(false);
