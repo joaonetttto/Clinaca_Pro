@@ -20,6 +20,7 @@ import Usuarios from "./pages/Usuarios";
 import Servicos from "./pages/Servicos";
 import IdentidadeVisual from "./pages/IdentidadeVisual";
 import MinhaAssinatura from "./pages/MinhaAssinatura";
+import Notificacoes from "./pages/Notificacoes";
 import AdminSaaS from "./pages/AdminSaaS";
 import NotFound from "./pages/NotFound";
 
@@ -49,6 +50,7 @@ const App = () => (
                 <Route path="/identidade-visual" element={<ProtectedRoute allowedRoles={["admin"]}><IdentidadeVisual /></ProtectedRoute>} />
                 <Route path="/usuarios" element={<ProtectedRoute allowedRoles={["admin"]}><Usuarios /></ProtectedRoute>} />
                 <Route path="/minha-assinatura" element={<ProtectedRoute allowedRoles={["admin"]}><MinhaAssinatura /></ProtectedRoute>} />
+                <Route path="/notificacoes" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><Notificacoes /></ProtectedRoute>} />
                 <Route path="/admin-saas" element={<ProtectedRoute allowedRoles={["super_admin"]}><AdminSaaS /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
