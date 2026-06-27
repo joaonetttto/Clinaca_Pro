@@ -162,10 +162,19 @@ const Dashboard = () => {
     { title: "Receita do Mês", value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, icon: DollarSign, color: "text-success", bg: "bg-success/10", path: "/financeiro" },
   ];
 
-  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" };
+  const tooltipStyle = {
+    background: "hsl(var(--card))",
+    border: "1px solid hsl(var(--border))",
+    borderRadius: "10px",
+    fontSize: "12px",
+    boxShadow: "0 8px 24px -8px hsl(var(--foreground) / 0.12)",
+    padding: "8px 12px",
+  };
+  const legendStyle = { fontSize: 12, paddingTop: 8 } as const;
 
   return (
     <AppLayout>
+
       <div className="p-6 lg:p-8 space-y-8 max-w-[1400px] mx-auto">
         {/* Header */}
         <div>
