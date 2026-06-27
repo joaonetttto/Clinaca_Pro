@@ -238,7 +238,12 @@ const Agenda = () => {
               {isLoading ? (
                 <p className="text-sm text-muted-foreground text-center py-4">Carregando...</p>
               ) : filteredAppointments.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">Nenhum agendamento para este dia.</p>
+                <EmptyState
+                  icon={CalendarPlus}
+                  title="Nenhum agendamento para este dia"
+                  description="Use o botão “Novo Agendamento” para reservar um horário com um paciente."
+                  compact
+                />
               ) : (
                 <div className="space-y-2">
                   {filteredAppointments.map((apt: any, i: number) => {
