@@ -167,7 +167,12 @@ const Financeiro = () => {
           </CardHeader>
           <CardContent>
             {filtered.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">Nenhuma transação encontrada.</p>
+              <EmptyState
+                icon={CreditCard}
+                title="Nenhuma transação encontrada"
+                description="Ajuste os filtros acima ou registre uma nova receita/despesa para começar a acompanhar o financeiro."
+                compact
+              />
             ) : (
               <div className="space-y-2">
                 {filtered.map((t: any, i: number) => (
