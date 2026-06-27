@@ -283,7 +283,14 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
               {upcomingAppointments.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-6 text-center">Nenhum agendamento para hoje.</p>
+                <EmptyState
+                  icon={CalendarPlus}
+                  title="Nenhum agendamento para hoje"
+                  description="Sua agenda está livre. Que tal aproveitar para marcar uma nova consulta?"
+                  actionLabel="Abrir Agenda"
+                  onAction={() => navigate("/agenda")}
+                  compact
+                />
               ) : (
                 <div className="space-y-2">
                   {upcomingAppointments.map((apt: any) => (
