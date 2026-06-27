@@ -347,7 +347,7 @@ const Relatorios = () => {
             </CardHeader>
             <CardContent>
               {byDoctor.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-12 text-center">Sem dados no período</p>
+                <EmptyState icon={Users} title="Sem dados no período" description="Nenhum atendimento concluído com profissional vinculado para os filtros selecionados." compact />
               ) : (
                 <div className="space-y-3">
                   {byDoctor.map((d, i) => (
