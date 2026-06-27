@@ -402,16 +402,20 @@ const Dashboard = () => {
                   Taxa de Cancelamento (%)
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={cancellationData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
+              <CardContent className="pt-2">
+                {cancellationData.every((d: any) => d.taxa === 0) ? (
+                  <EmptyState icon={TrendingDown} title="Sem cancelamentos registrados" description="A taxa será calculada automaticamente conforme houver cancelamentos." compact />
+                ) : (
+                  <ResponsiveContainer width="100%" height={260}>
+                    <LineChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
+                      <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [`${v}%`, "Taxa"]} />
+                      <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={{ fill: "hsl(var(--destructive))", r: 4 }} activeDot={{ r: 6 }} animationDuration={700} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </section>
