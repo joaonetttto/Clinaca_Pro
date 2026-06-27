@@ -403,7 +403,7 @@ const Relatorios = () => {
             </CardHeader>
             <CardContent>
               {byDoctor.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-12 text-center">Sem dados</p>
+                <EmptyState icon={BarChart3} title="Sem dados para exibir" description="A distribuição da receita aparecerá quando houver atendimentos no período." compact />
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <PieChart>
