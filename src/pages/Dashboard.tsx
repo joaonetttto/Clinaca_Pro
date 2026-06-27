@@ -435,9 +435,7 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent>
                   {pendingCount === 0 ? (
-                    <div className="text-center py-6">
-                      <p className="text-sm text-muted-foreground">Nenhum pagamento pendente.</p>
-                    </div>
+                    <EmptyState icon={DollarSign} title="Nenhum pagamento pendente" description="Todos os registros financeiros estão em dia." compact />
                   ) : (
                     <div className="text-center py-4">
                       <p className="text-3xl font-bold text-warning">{pendingCount}</p>
@@ -454,16 +452,17 @@ const Dashboard = () => {
                     Receita por Profissional
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-col items-center">
+                <CardContent className="flex flex-col items-center pt-2">
                   {revenueByDoctor.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-8">Sem dados disponíveis.</p>
+                    <EmptyState icon={PieIcon} title="Sem receita por profissional" description="Conclua atendimentos com valor para ver a distribuição aqui." compact />
                   ) : (
-                    <ResponsiveContainer width="100%" height={200}>
+                    <ResponsiveContainer width="100%" height={240}>
                       <PieChart>
-                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
-                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} />))}
+                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} animationDuration={700}>
+                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} stroke="hsl(var(--card))" strokeWidth={2} />))}
                         </Pie>
-                        <Tooltip contentStyle={tooltipStyle} />
+                        <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
                       </PieChart>
                     </ResponsiveContainer>
                   )}
