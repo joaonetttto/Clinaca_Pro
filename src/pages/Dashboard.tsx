@@ -1,23 +1,25 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
-  Users, CalendarCheck, CalendarClock, DollarSign, TrendingUp, AlertCircle, TrendingDown, Plus, UserPlus, FileText,
+  Users, CalendarCheck, CalendarClock, DollarSign, TrendingUp, AlertCircle, TrendingDown, Plus, UserPlus, FileText, CalendarPlus, PieChart as PieIcon, BarChart3,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AppLayout } from "@/components/AppLayout";
+import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  LineChart, Line, PieChart, Pie, Cell,
+  LineChart, Line, PieChart, Pie, Cell, Legend,
 } from "recharts";
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.35 } } };
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))"];
+const fmtBRL = (v: number) => `R$ ${Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
 const SectionTitle = ({ children, hint }: { children: React.ReactNode; hint?: string }) => (
   <div className="flex items-baseline justify-between mb-3">
@@ -160,10 +162,19 @@ const Dashboard = () => {
     { title: "Receita do Mês", value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, icon: DollarSign, color: "text-success", bg: "bg-success/10", path: "/financeiro" },
   ];
 
-  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" };
+  const tooltipStyle = {
+    background: "hsl(var(--card))",
+    border: "1px solid hsl(var(--border))",
+    borderRadius: "10px",
+    fontSize: "12px",
+    boxShadow: "0 8px 24px -8px hsl(var(--foreground) / 0.12)",
+    padding: "8px 12px",
+  };
+  const legendStyle = { fontSize: 12, paddingTop: 8 } as const;
 
   return (
     <AppLayout>
+
       <div className="p-6 lg:p-8 space-y-8 max-w-[1400px] mx-auto">
         {/* Header */}
         <div>
@@ -272,7 +283,14 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
               {upcomingAppointments.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-6 text-center">Nenhum agendamento para hoje.</p>
+                <EmptyState
+                  icon={CalendarPlus}
+                  title="Nenhum agendamento para hoje"
+                  description="Sua agenda está livre. Que tal aproveitar para marcar uma nova consulta?"
+                  actionLabel="Abrir Agenda"
+                  onAction={() => navigate("/agenda")}
+                  compact
+                />
               ) : (
                 <div className="space-y-2">
                   {upcomingAppointments.map((apt: any) => (
@@ -309,17 +327,29 @@ const Dashboard = () => {
                     Evolução Mensal (R$)
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={monthlyEvolution}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} name="Receita" />
-                      <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
-                    </BarChart>
-                  </ResponsiveContainer>
+                <CardContent className="pt-2">
+                  {monthlyEvolution.every((m: any) => m.receita === 0 && m.despesa === 0) ? (
+                    <EmptyState
+                      icon={BarChart3}
+                      title="Sem movimentações financeiras"
+                      description="Registre receitas e despesas para visualizar a evolução dos últimos meses."
+                      actionLabel="Ir para Financeiro"
+                      onAction={() => navigate("/financeiro")}
+                      compact
+                    />
+                  ) : (
+                    <ResponsiveContainer width="100%" height={260}>
+                      <BarChart data={monthlyEvolution} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={6}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                        <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v >= 1000 ? (v/1000).toFixed(1)+"k" : v}`} width={56} />
+                        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "hsl(var(--muted) / 0.4)" }} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
+                        <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[6, 6, 0, 0]} name="Receita" animationDuration={700} />
+                        <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[6, 6, 0, 0]} name="Despesa" animationDuration={700} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
                 </CardContent>
               </Card>
 
@@ -330,16 +360,31 @@ const Dashboard = () => {
                     Taxa de Cancelamento (%)
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={220}>
-                    <LineChart data={cancellationData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
+                <CardContent className="pt-2">
+                  {cancellationData.every((d: any) => d.taxa === 0) ? (
+                    <EmptyState
+                      icon={TrendingDown}
+                      title="Sem cancelamentos registrados"
+                      description="Quando houver agendamentos cancelados, a taxa será exibida aqui mês a mês."
+                      compact
+                    />
+                  ) : (
+                    <ResponsiveContainer width="100%" height={260}>
+                      <LineChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="cancelGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
+                            <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                        <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
+                        <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: "hsl(var(--border))" }} formatter={(v: any) => [`${v}%`, "Taxa"]} />
+                        <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={{ fill: "hsl(var(--destructive))", r: 4, strokeWidth: 0 }} activeDot={{ r: 6 }} fill="url(#cancelGrad)" animationDuration={700} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -357,16 +402,20 @@ const Dashboard = () => {
                   Taxa de Cancelamento (%)
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={cancellationData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ fill: "hsl(var(--destructive))", r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
+              <CardContent className="pt-2">
+                {cancellationData.every((d: any) => d.taxa === 0) ? (
+                  <EmptyState icon={TrendingDown} title="Sem cancelamentos registrados" description="A taxa será calculada automaticamente conforme houver cancelamentos." compact />
+                ) : (
+                  <ResponsiveContainer width="100%" height={260}>
+                    <LineChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
+                      <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [`${v}%`, "Taxa"]} />
+                      <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={{ fill: "hsl(var(--destructive))", r: 4 }} activeDot={{ r: 6 }} animationDuration={700} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </section>
@@ -386,9 +435,7 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent>
                   {pendingCount === 0 ? (
-                    <div className="text-center py-6">
-                      <p className="text-sm text-muted-foreground">Nenhum pagamento pendente.</p>
-                    </div>
+                    <EmptyState icon={DollarSign} title="Nenhum pagamento pendente" description="Todos os registros financeiros estão em dia." compact />
                   ) : (
                     <div className="text-center py-4">
                       <p className="text-3xl font-bold text-warning">{pendingCount}</p>
@@ -405,16 +452,17 @@ const Dashboard = () => {
                     Receita por Profissional
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-col items-center">
+                <CardContent className="flex flex-col items-center pt-2">
                   {revenueByDoctor.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-8">Sem dados disponíveis.</p>
+                    <EmptyState icon={PieIcon} title="Sem receita por profissional" description="Conclua atendimentos com valor para ver a distribuição aqui." compact />
                   ) : (
-                    <ResponsiveContainer width="100%" height={200}>
+                    <ResponsiveContainer width="100%" height={240}>
                       <PieChart>
-                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={50} outerRadius={75} dataKey="value" label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
-                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} />))}
+                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} animationDuration={700}>
+                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} stroke="hsl(var(--card))" strokeWidth={2} />))}
                         </Pie>
-                        <Tooltip contentStyle={tooltipStyle} />
+                        <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
                       </PieChart>
                     </ResponsiveContainer>
                   )}

@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { AppLayout } from "@/components/AppLayout";
+import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
@@ -346,7 +347,7 @@ const Relatorios = () => {
             </CardHeader>
             <CardContent>
               {byDoctor.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-12 text-center">Sem dados no período</p>
+                <EmptyState icon={Users} title="Sem dados no período" description="Nenhum atendimento concluído com profissional vinculado para os filtros selecionados." compact />
               ) : (
                 <div className="space-y-3">
                   {byDoctor.map((d, i) => (
@@ -402,7 +403,7 @@ const Relatorios = () => {
             </CardHeader>
             <CardContent>
               {byDoctor.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-12 text-center">Sem dados</p>
+                <EmptyState icon={BarChart3} title="Sem dados para exibir" description="A distribuição da receita aparecerá quando houver atendimentos no período." compact />
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <PieChart>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AppLayout } from "@/components/AppLayout";
+import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -166,7 +167,12 @@ const Financeiro = () => {
           </CardHeader>
           <CardContent>
             {filtered.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">Nenhuma transação encontrada.</p>
+              <EmptyState
+                icon={CreditCard}
+                title="Nenhuma transação encontrada"
+                description="Ajuste os filtros acima ou registre uma nova receita/despesa para começar a acompanhar o financeiro."
+                compact
+              />
             ) : (
               <div className="space-y-2">
                 {filtered.map((t: any, i: number) => (
