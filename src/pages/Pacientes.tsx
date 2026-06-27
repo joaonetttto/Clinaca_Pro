@@ -82,9 +82,19 @@ const Pacientes = () => {
         {isLoading ? (
           <p className="text-sm text-muted-foreground text-center py-8">Carregando...</p>
         ) : filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">
-            {search ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado ainda."}
-          </p>
+          <Card>
+            <CardContent className="p-0">
+              <EmptyState
+                icon={search ? Search : UserPlus}
+                title={search ? "Nenhum paciente encontrado" : "Nenhum paciente cadastrado"}
+                description={
+                  search
+                    ? "Tente refinar sua busca por outro nome ou CPF."
+                    : "Comece adicionando o primeiro paciente da sua clínica para iniciar atendimentos."
+                }
+              />
+            </CardContent>
+          </Card>
         ) : (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid gap-3">
             {filtered.map((patient: any, i: number) => (
