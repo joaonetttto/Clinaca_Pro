@@ -138,7 +138,7 @@ const Servicos = () => {
     };
 
     if (editingId) {
-      const { error } = await supabase.from("services").update(payload).eq("id", editingId);
+      const { error } = await supabase.from("services").update(payload).eq("id", editingId).eq("clinic_id", clinicId);
       if (error) {
         toast({ title: "Erro ao atualizar", description: error.message, variant: "destructive" });
       } else {
