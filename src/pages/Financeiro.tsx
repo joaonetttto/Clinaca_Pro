@@ -63,7 +63,7 @@ const Financeiro = () => {
 
   const togglePaymentStatus = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === "pago" ? "pendente" : "pago";
-    const { error } = await supabase.from("financial_records").update({ payment_status: newStatus }).eq("id", id);
+    const { error } = await supabase.from("financial_records").update({ payment_status: newStatus }).eq("id", id).eq("clinic_id", clinicId!);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
     queryClient.invalidateQueries({ queryKey: ["financial-records"] });
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });

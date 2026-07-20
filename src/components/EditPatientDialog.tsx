@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { maskCPF, maskPhone, isValidCPF, isValidPhone, onlyDigits } from "@/lib/masks";
 
 interface EditPatientDialogProps {
@@ -17,6 +18,7 @@ interface EditPatientDialogProps {
 
 export function EditPatientDialog({ patient, open, onOpenChange }: EditPatientDialogProps) {
   const [loading, setLoading] = useState(false);
+  const { clinicId } = useAuth();
   const queryClient = useQueryClient();
 
   const [form, setForm] = useState({
@@ -78,7 +80,7 @@ export function EditPatientDialog({ patient, open, onOpenChange }: EditPatientDi
         allergies: form.allergies || null,
         notes: form.notes || null,
       })
-      .eq("id", patient.id);
+      .eq("id", patient.id).eq("clinic_id", clinicId!);
     setLoading(false);
     if (error) {
       toast({ title: "Erro ao atualizar", description: error.message, variant: "destructive" });

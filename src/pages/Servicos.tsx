@@ -138,7 +138,7 @@ const Servicos = () => {
     };
 
     if (editingId) {
-      const { error } = await supabase.from("services").update(payload).eq("id", editingId);
+      const { error } = await supabase.from("services").update(payload).eq("id", editingId).eq("clinic_id", clinicId);
       if (error) {
         toast({ title: "Erro ao atualizar", description: error.message, variant: "destructive" });
       } else {
@@ -160,7 +160,7 @@ const Servicos = () => {
   };
 
   const toggleActive = async (id: string, currentlyActive: boolean) => {
-    await supabase.from("services").update({ is_active: !currentlyActive }).eq("id", id);
+    await supabase.from("services").update({ is_active: !currentlyActive }).eq("id", id).eq("clinic_id", clinicId!);
     queryClient.invalidateQueries({ queryKey: ["services"] });
     queryClient.invalidateQueries({ queryKey: ["active-services"] });
     toast({ title: currentlyActive ? "Serviço desativado" : "Serviço ativado" });
