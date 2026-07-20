@@ -65,7 +65,7 @@ export function EditMedicalRecordDialog({ record, open, onOpenChange }: Props) {
         prescription: form.prescription || null,
         notes: form.notes || null,
       })
-      .eq("id", record.id);
+      .eq("id", record.id).eq("clinic_id", clinicId!);
     setSaving(false);
     if (error) { toast({ title: "Erro ao atualizar", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Registro atualizado!" });

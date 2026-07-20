@@ -42,13 +42,13 @@ const PacienteDetalhes = () => {
   const canViewMedical = role === "admin" || role === "medico";
 
   const { data: patient, isLoading } = useQuery({
-    queryKey: ["patient", id],
+    queryKey: ["patient", id, clinicId],
     queryFn: async () => {
-      if (!id) return null;
-      const { data } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
+      if (!id || !clinicId) return null;
+      const { data } = await supabase.from("patients").select("*").eq("id", id).eq("clinic_id", clinicId!).maybeSingle();
       return data;
     },
-    enabled: !!id,
+    enabled: !!id && !!clinicId,
   });
 
   const { data: appointments = [] } = useQuery({
@@ -83,7 +83,7 @@ const PacienteDetalhes = () => {
   const handleDelete = async () => {
     if (!patient?.id) return;
     setDeleting(true);
-    const { error } = await supabase.from("patients").delete().eq("id", patient.id);
+    const { error } = await supabase.from("patients").delete().eq("id", patient.id).eq("clinic_id", clinicId!);
     setDeleting(false);
     if (error) {
       toast({ title: "Erro ao excluir paciente", description: error.message, variant: "destructive" });
