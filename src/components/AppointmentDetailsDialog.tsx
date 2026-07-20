@@ -178,7 +178,7 @@ export function AppointmentDetailsDialog({ appointment, open, onOpenChange }: Pr
   };
 
   const handleQuickStatus = async (newStatus: string) => {
-    const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", appointment.id);
+    const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", appointment.id).eq("clinic_id", clinicId!);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
     if (newStatus === "concluido" && appointment.services?.price) {
       const { data: existing } = await supabase.from("financial_records").select("id").eq("appointment_id", appointment.id).limit(1);
