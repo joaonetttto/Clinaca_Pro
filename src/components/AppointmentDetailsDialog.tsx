@@ -142,7 +142,7 @@ export function AppointmentDetailsDialog({ appointment, open, onOpenChange }: Pr
       appointment_time: form.appointment_time,
       status: form.status,
       notes: form.notes || null,
-    }).eq("id", appointment.id);
+    }).eq("id", appointment.id).eq("clinic_id", clinicId!);
 
     if (error) {
       setSaving(false);
