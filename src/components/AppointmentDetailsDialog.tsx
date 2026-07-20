@@ -202,7 +202,7 @@ export function AppointmentDetailsDialog({ appointment, open, onOpenChange }: Pr
   };
 
   const handleCancel = async () => {
-    const { error } = await supabase.from("appointments").update({ status: "cancelado" }).eq("id", appointment.id);
+    const { error } = await supabase.from("appointments").update({ status: "cancelado" }).eq("id", appointment.id).eq("clinic_id", clinicId!);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
     cancelAppointmentReminders(appointment.id);
     notify({
