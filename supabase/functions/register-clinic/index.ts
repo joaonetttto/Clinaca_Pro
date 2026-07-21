@@ -15,14 +15,35 @@ const defaultServices: Record<string, string[]> = {
   estetica: ["Limpeza de pele", "Botox", "Preenchimento facial"],
 };
 
+// Password hashing using PBKDF2-SHA256 (Web Crypto API).
+// Format: pbkdf2$sha256$<iterations>$<saltHex>$<hashHex>
+// PBKDF2 with a high iteration count provides strong resistance to brute-force
+// attacks, unlike a single SHA-256 pass. Complies with the project constraint
+// that only the Web Crypto API be used for hashing in Edge Functions.
+const PBKDF2_ITERATIONS = 210_000;
+const PBKDF2_KEY_LEN_BITS = 256;
+
+function toHex(buf: ArrayBuffer | Uint8Array): string {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function hashPassword(password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const saltHex = Array.from(salt).map(b => b.toString(16).padStart(2, "0")).join("");
   const encoder = new TextEncoder();
-  const data = encoder.encode(saltHex + password);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-  return `${saltHex}:${hashHex}`;
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    { name: "PBKDF2" },
+    false,
+    ["deriveBits"],
+  );
+  const derived = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    keyMaterial,
+    PBKDF2_KEY_LEN_BITS,
+  );
+  return `pbkdf2$sha256$${PBKDF2_ITERATIONS}$${toHex(salt)}$${toHex(derived)}`;
 }
 
 serve(async (req) => {
