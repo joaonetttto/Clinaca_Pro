@@ -152,7 +152,7 @@ export function AppointmentDetailsDialog({ appointment, open, onOpenChange }: Pr
 
     // If completed and price provided, create financial record (only if not exists)
     if (form.status === "concluido" && form.price && Number(form.price) > 0) {
-      const { data: existing } = await supabase.from("financial_records").select("id").eq("appointment_id", appointment.id).limit(1);
+      const { data: existing } = await supabase.from("financial_records").select("id").eq("clinic_id", clinicId!).eq("appointment_id", appointment.id).limit(1);
       if (!existing?.length) {
         await supabase.from("financial_records").insert({
           clinic_id: clinicId!,
@@ -181,7 +181,7 @@ export function AppointmentDetailsDialog({ appointment, open, onOpenChange }: Pr
     const { error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", appointment.id).eq("clinic_id", clinicId!);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
     if (newStatus === "concluido" && appointment.services?.price) {
-      const { data: existing } = await supabase.from("financial_records").select("id").eq("appointment_id", appointment.id).limit(1);
+      const { data: existing } = await supabase.from("financial_records").select("id").eq("clinic_id", clinicId!).eq("appointment_id", appointment.id).limit(1);
       if (!existing?.length) {
         await supabase.from("financial_records").insert({
           clinic_id: clinicId!,
