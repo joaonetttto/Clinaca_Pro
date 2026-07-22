@@ -353,7 +353,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="apt_date">Data *</Label>
-              <Input id="apt_date" type="date" value={form.appointment_date} onChange={(e) => set("appointment_date", e.target.value)} required />
+              <Input id="apt_date" type="date" min={new Date().toISOString().split("T")[0]} value={form.appointment_date} onChange={(e) => set("appointment_date", e.target.value)} required />
             </div>
             <div>
               <Label htmlFor="apt_time">Horário *</Label>
