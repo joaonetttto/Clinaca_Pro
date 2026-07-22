@@ -270,7 +270,7 @@ export function NewFinancialRecordDialog() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading || !totalAmount}>{loading ? "Salvando..." : "Salvar"}</Button>
+            <Button type="submit" disabled={loading || !totalAmount || totalAmount <= 0}>{loading ? "Salvando..." : "Salvar"}</Button>
           </div>
         </form>
       </DialogContent>
