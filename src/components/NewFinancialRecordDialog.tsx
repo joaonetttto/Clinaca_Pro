@@ -66,18 +66,26 @@ export function NewFinancialRecordDialog() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clinicId || !totalAmount) return;
+    if (!clinicId) return;
+    if (!totalAmount || totalAmount <= 0) {
+      toast({ title: "Valor inválido", description: "Informe um valor maior que zero.", variant: "destructive" });
+      return;
+    }
     setLoading(true);
 
     if (installments > 1) {
-      const per = Math.round((totalAmount / installments) * 100) / 100;
+      // Cent-based distribution avoids leftover/missing cents in the total.
+      const totalCents = Math.round(totalAmount * 100);
+      const baseCents = Math.floor(totalCents / installments);
+      const remainder = totalCents - baseCents * installments;
       const records = Array.from({ length: installments }, (_, i) => {
         const date = new Date(form.record_date);
         date.setMonth(date.getMonth() + i);
+        const cents = baseCents + (i < remainder ? 1 : 0);
         return {
           clinic_id: clinicId,
           type: form.type,
-          amount: i === installments - 1 ? totalAmount - per * (installments - 1) : per,
+          amount: cents / 100,
           description: `${form.description || "—"} (${i + 1}/${installments})`,
           patient_id: form.patient_id || null,
           payment_method: form.payment_method || null,
@@ -262,7 +270,7 @@ export function NewFinancialRecordDialog() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading || !totalAmount}>{loading ? "Salvando..." : "Salvar"}</Button>
+            <Button type="submit" disabled={loading || !totalAmount || totalAmount <= 0}>{loading ? "Salvando..." : "Salvar"}</Button>
           </div>
         </form>
       </DialogContent>

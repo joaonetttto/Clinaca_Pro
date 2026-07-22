@@ -169,8 +169,12 @@ const Prontuario = () => {
                     <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                       <Command
                         filter={(value, search) => {
-                          // value is patient.id; we need custom filter using meta — fallback simple
-                          return 1;
+                          const v = value.toLowerCase();
+                          const s = search.toLowerCase();
+                          const sd = onlyDigits(search);
+                          if (v.includes(s)) return 1;
+                          if (sd && v.replace(/\D/g, "").includes(sd)) return 1;
+                          return 0;
                         }}
                       >
                         <CommandInput placeholder="Digite nome ou CPF..." />

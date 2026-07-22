@@ -149,6 +149,16 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
       toast({ title: "Selecione um paciente", variant: "destructive" });
       return;
     }
+    // Block scheduling in the past (date+time compared against now, local time)
+    const scheduledAt = new Date(`${form.appointment_date}T${form.appointment_time}`);
+    if (!isNaN(scheduledAt.getTime()) && scheduledAt.getTime() < Date.now()) {
+      toast({
+        title: "Data/horário no passado",
+        description: "Escolha uma data e horário futuros para o agendamento.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (conflictInfo) {
       toast({
         title: "Conflito de horário",
@@ -343,7 +353,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="apt_date">Data *</Label>
-              <Input id="apt_date" type="date" value={form.appointment_date} onChange={(e) => set("appointment_date", e.target.value)} required />
+              <Input id="apt_date" type="date" min={new Date().toISOString().split("T")[0]} value={form.appointment_date} onChange={(e) => set("appointment_date", e.target.value)} required />
             </div>
             <div>
               <Label htmlFor="apt_time">Horário *</Label>
