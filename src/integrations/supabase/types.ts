@@ -173,7 +173,6 @@ export type Database = {
           email: string
           id: string
           name: string
-          password_hash: string
           phone: string | null
           segment: string | null
         }
@@ -185,7 +184,6 @@ export type Database = {
           email: string
           id?: string
           name: string
-          password_hash: string
           phone?: string | null
           segment?: string | null
         }
@@ -197,7 +195,6 @@ export type Database = {
           email?: string
           id?: string
           name?: string
-          password_hash?: string
           phone?: string | null
           segment?: string | null
         }
@@ -741,19 +738,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_user_clinic_id: { Args: { _user_id: string }; Returns: string }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
       }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
-      is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       update_updated_at_column: { Args: never; Returns: boolean }
     }
     Enums: {
