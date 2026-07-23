@@ -40,27 +40,23 @@ serve(async (req) => {
       });
     }
 
-    // Check admin role
-    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
-      _user_id: callingUser.id,
-      _role: "admin",
-    });
-
-    if (!isAdmin) {
-      return new Response(JSON.stringify({ error: "Apenas administradores podem cadastrar usuários" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Get admin's clinic
-    const { data: clinicId } = await supabaseAdmin.rpc("get_user_clinic_id", {
-      _user_id: callingUser.id,
-    });
-
+    // Resolve caller's clinic and admin role directly (permission helpers
+    // live in a private schema and are not reachable via PostgREST).
+    const { data: profile } = await supabaseAdmin
+      .from("profiles").select("clinic_id").eq("user_id", callingUser.id).maybeSingle();
+    const clinicId = profile?.clinic_id;
     if (!clinicId) {
       return new Response(JSON.stringify({ error: "Clínica não encontrada" }), {
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { data: adminRole } = await supabaseAdmin
+      .from("user_roles").select("user_id")
+      .eq("user_id", callingUser.id).eq("role", "admin").eq("clinic_id", clinicId).maybeSingle();
+    if (!adminRole) {
+      return new Response(JSON.stringify({ error: "Apenas administradores podem cadastrar usuários" }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
