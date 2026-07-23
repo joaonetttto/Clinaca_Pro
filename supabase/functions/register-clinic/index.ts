@@ -79,11 +79,13 @@ serve(async (req) => {
       });
     }
 
-    const passwordHash = await hashPassword(clinicPassword);
+    // Credentials are handled exclusively by Supabase Auth (below); we do not
+    // store any password material in the `clinics` application table.
+    void clinicPassword;
 
     const { data: clinic, error: clinicError } = await supabaseAdmin
       .from("clinics")
-      .insert({ name: clinicName, email: clinicEmail, password_hash: passwordHash, segment: segment || null })
+      .insert({ name: clinicName, email: clinicEmail, segment: segment || null })
       .select()
       .single();
 
