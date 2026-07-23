@@ -32,11 +32,16 @@ serve(async (req) => {
     const { data: { user: caller }, error: uErr } = await userClient.auth.getUser();
     if (uErr || !caller) return json({ error: "Não autorizado" }, 401);
 
-    const { data: isAdmin } = await admin.rpc("has_role", { _user_id: caller.id, _role: "admin" });
-    if (!isAdmin) return json({ error: "Apenas administradores" }, 403);
-
-    const { data: clinicId } = await admin.rpc("get_user_clinic_id", { _user_id: caller.id });
+    // Resolve caller's clinic and admin role directly (helpers live in a
+    // private schema and are not reachable via the public API/PostgREST).
+    const { data: profile } = await admin
+      .from("profiles").select("clinic_id").eq("user_id", caller.id).maybeSingle();
+    const clinicId = profile?.clinic_id;
     if (!clinicId) return json({ error: "Clínica não encontrada" }, 400);
+    const { data: adminRole } = await admin
+      .from("user_roles").select("user_id")
+      .eq("user_id", caller.id).eq("role", "admin").eq("clinic_id", clinicId).maybeSingle();
+    if (!adminRole) return json({ error: "Apenas administradores" }, 403);
 
     const body = await req.json();
     const action = body.action as string;
