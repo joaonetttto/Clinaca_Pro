@@ -27,7 +27,7 @@ const Financeiro = () => {
   const { clinicId } = useAuth();
   const queryClient = useQueryClient();
 
-  const [dateFrom, setDateFrom] = useState(() => { const d = new Date(); d.setDate(1); return d.toISOString().split("T")[0]; });
+  const [dateFrom, setDateFrom] = useState(() => { const d = new Date(); d.setMonth(d.getMonth() - 3); return d.toISOString().split("T")[0]; });
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().split("T")[0]);
   const [filterType, setFilterType] = useState("todos");
   const [filterStatus, setFilterStatus] = useState("todos");
