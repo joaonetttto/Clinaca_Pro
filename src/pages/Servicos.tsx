@@ -303,11 +303,20 @@ const Servicos = () => {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <p className="text-sm text-muted-foreground text-center py-8">Carregando...</p>
+              <LoadingSkeleton variant="table" rows={5} columns={5} />
             ) : filteredServices.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">
-                {search || statusFilter !== "all" ? "Nenhum serviço encontrado." : "Nenhum serviço cadastrado."}
-              </p>
+              <EmptyState
+                icon={search || statusFilter !== "all" ? Search : Briefcase}
+                title={search || statusFilter !== "all" ? "Nenhum serviço encontrado" : "Nenhum serviço cadastrado"}
+                description={
+                  search || statusFilter !== "all"
+                    ? "Ajuste a busca ou o filtro de status para localizar o serviço desejado."
+                    : "Cadastre os serviços da clínica para agilizar agendamentos e cobranças."
+                }
+                actionLabel={search || statusFilter !== "all" ? "Limpar filtros" : undefined}
+                onAction={search || statusFilter !== "all" ? () => { setSearch(""); setStatusFilter("all"); } : undefined}
+                compact
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">

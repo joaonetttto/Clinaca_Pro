@@ -324,12 +324,20 @@ const Usuarios = () => {
           </CardHeader>
           <CardContent>
             {loading ? (
-              <p className="text-muted-foreground text-sm py-8 text-center">Carregando...</p>
+              <LoadingSkeleton variant="table" rows={5} columns={5} />
             ) : filtered.length === 0 ? (
-              <p className="text-muted-foreground text-sm py-8 text-center">
-                {search ? "Nenhum usuário encontrado" : "Nenhum usuário cadastrado"}
-              </p>
-            ) : (
+              <EmptyState
+                icon={search ? Search : UserPlus}
+                title={search ? "Nenhum usuário encontrado" : "Nenhum usuário cadastrado"}
+                description={
+                  search
+                    ? `Não localizamos usuários para "${search}". Tente outro nome ou e-mail.`
+                    : "Convide profissionais e recepcionistas para colaborar na clínica."
+                }
+                actionLabel={search ? "Limpar busca" : undefined}
+                onAction={search ? () => setSearch("") : undefined}
+                compact
+              />
               <Table>
                 <TableHeader>
                   <TableRow>

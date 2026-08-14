@@ -98,7 +98,7 @@ const PacienteDetalhes = () => {
     return (
       <AppLayout>
         <div className="p-6 lg:p-8">
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+          <LoadingSkeleton variant="detail" rows={5} />
         </div>
       </AppLayout>
     );
