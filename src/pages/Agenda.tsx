@@ -330,7 +330,7 @@ const Agenda = () => {
               </CardHeader>
               <CardContent>
                 {isLoading ? (
-                  <p className="text-sm text-muted-foreground text-center py-4">Carregando...</p>
+                  <LoadingSkeleton variant="list" rows={4} />
                 ) : dayAppointments.length === 0 ? (
                   <EmptyState
                     icon={CalendarPlus}
