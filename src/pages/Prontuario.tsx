@@ -239,9 +239,23 @@ const Prontuario = () => {
         </div>
 
         {isLoading ? (
-          <p className="text-sm text-muted-foreground text-center py-8">Carregando...</p>
+          <LoadingSkeleton variant="list" rows={4} />
         ) : groupedByPatient.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">Nenhum registro encontrado.</p>
+          <Card>
+            <CardContent className="p-0">
+              <EmptyState
+                icon={search ? Search : ClipboardList}
+                title={search ? "Nenhum registro encontrado" : "Nenhum registro no prontuário"}
+                description={
+                  search
+                    ? `Não localizamos prontuários para "${search}". Tente buscar por outro nome ou CPF.`
+                    : "Registre o primeiro atendimento para começar o histórico clínico dos pacientes."
+                }
+                actionLabel={search ? "Limpar busca" : undefined}
+                onAction={search ? () => setSearch("") : undefined}
+              />
+            </CardContent>
+          </Card>
         ) : (
           <div className="space-y-3">
             {groupedByPatient.map(([pid, group]) => {
