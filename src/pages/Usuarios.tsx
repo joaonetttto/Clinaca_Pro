@@ -340,6 +340,7 @@ const Usuarios = () => {
                 onAction={search ? () => setSearch("") : undefined}
                 compact
               />
+            ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
