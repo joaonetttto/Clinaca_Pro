@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { NewPatientDialog } from "@/components/NewPatientDialog";
 import { maskCPF, maskPhone, onlyDigits } from "@/lib/masks";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 
 const Pacientes = () => {
   const [search, setSearch] = useState("");

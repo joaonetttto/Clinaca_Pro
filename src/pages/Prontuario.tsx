@@ -21,6 +21,8 @@ import { toast } from "@/hooks/use-toast";
 import { maskCPF, onlyDigits } from "@/lib/masks";
 import { cn } from "@/lib/utils";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { EmptyState } from "@/components/EmptyState";
 
 const Prontuario = () => {
   const { clinicId, user } = useAuth();
