@@ -14,6 +14,10 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   UserPlus, Users, HeartPulse, User, ShieldCheck, Eye, EyeOff,
   Search, KeyRound, Power, PowerOff, UserCog, CheckCircle2, XCircle,
 } from "lucide-react";
@@ -76,6 +80,7 @@ const Usuarios = () => {
 
   // detail dialog
   const [selected, setSelected] = useState<StaffMember | null>(null);
+  const [pendingDeactivate, setPendingDeactivate] = useState<StaffMember | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<AppRole>("medico");
   const [savingDetails, setSavingDetails] = useState(false);
@@ -165,6 +170,14 @@ const Usuarios = () => {
       toast.error(e instanceof Error ? e.message : "Erro ao salvar");
     }
     setSavingDetails(false);
+  };
+
+  const requestToggleActive = (member: StaffMember) => {
+    if (member.is_active) {
+      setPendingDeactivate(member);
+    } else {
+      handleToggleActive(member);
+    }
   };
 
   const handleToggleActive = async (member: StaffMember) => {
@@ -386,7 +399,7 @@ const Usuarios = () => {
                             size="sm"
                             variant="ghost"
                             disabled={member.user_id === currentUser?.id}
-                            onClick={() => handleToggleActive(member)}
+                            onClick={() => requestToggleActive(member)}
                             title={member.is_active ? "Desativar" : "Ativar"}
                           >
                             {member.is_active ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
@@ -458,7 +471,7 @@ const Usuarios = () => {
                 <Button
                   variant="outline" size="sm"
                   disabled={selected.user_id === currentUser?.id}
-                  onClick={() => handleToggleActive(selected)}
+                  onClick={() => requestToggleActive(selected)}
                   className="gap-2"
                 >
                   {selected.is_active
@@ -509,6 +522,34 @@ const Usuarios = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={!!pendingDeactivate}
+        onOpenChange={(o) => !o && setPendingDeactivate(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desativar usuário?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDeactivate?.full_name || "Este usuário"} perderá o acesso ao sistema
+              imediatamente e não poderá mais fazer login. Os dados e registros criados por ele
+              permanecem no histórico da clínica. Você pode reativar o acesso depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (pendingDeactivate) handleToggleActive(pendingDeactivate);
+                setPendingDeactivate(null);
+              }}
+            >
+              Desativar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 };

@@ -8,6 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,6 +73,7 @@ const Servicos = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ServiceForm>({ name: "", price: "", durationValue: "30", durationUnit: "min" });
   const [saving, setSaving] = useState(false);
+  const [pendingDeactivate, setPendingDeactivate] = useState<{ id: string; name: string } | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
@@ -168,6 +173,13 @@ const Servicos = () => {
     queryClient.invalidateQueries({ queryKey: ["active-services"] });
     toast({ title: currentlyActive ? "Serviço desativado" : "Serviço ativado" });
   };
+
+  const confirmDeactivate = async () => {
+    if (!pendingDeactivate) return;
+    await toggleActive(pendingDeactivate.id, true);
+    setPendingDeactivate(null);
+  };
+
 
   return (
     <AppLayout>
@@ -389,7 +401,11 @@ const Servicos = () => {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                onClick={() => toggleActive(s.id, s.is_active)}
+                                onClick={() =>
+                                  s.is_active
+                                    ? setPendingDeactivate({ id: s.id, name: s.name })
+                                    : toggleActive(s.id, false)
+                                }
                                 title={s.is_active ? "Desativar" : "Ativar"}
                               >
                                 {s.is_active ? (
@@ -409,6 +425,26 @@ const Servicos = () => {
             )}
           </CardContent>
         </Card>
+
+        <AlertDialog
+          open={!!pendingDeactivate}
+          onOpenChange={(o) => !o && setPendingDeactivate(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Desativar serviço?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O serviço{pendingDeactivate ? ` "${pendingDeactivate.name}"` : ""} deixará de aparecer
+                nas opções de novos agendamentos. Os agendamentos e registros financeiros já
+                existentes não serão alterados, e você pode reativá-lo a qualquer momento.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmDeactivate}>Desativar</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </AppLayout>
   );
