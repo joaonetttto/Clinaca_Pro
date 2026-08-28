@@ -51,7 +51,7 @@ serve(async (req) => {
       (parsedBody.clinicId as string | undefined);
     if (!clinicId) return json({ error: "Clínica não encontrada" }, 400);
 
-    const body = await req.json();
+    const body = parsedBody;
     const action = body.action as string;
 
     if (action === "list") {
