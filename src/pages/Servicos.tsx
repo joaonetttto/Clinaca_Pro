@@ -73,6 +73,7 @@ const Servicos = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ServiceForm>({ name: "", price: "", durationValue: "30", durationUnit: "min" });
   const [saving, setSaving] = useState(false);
+  const [pendingDeactivate, setPendingDeactivate] = useState<{ id: string; name: string } | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
