@@ -14,6 +14,10 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   UserPlus, Users, HeartPulse, User, ShieldCheck, Eye, EyeOff,
   Search, KeyRound, Power, PowerOff, UserCog, CheckCircle2, XCircle,
 } from "lucide-react";
