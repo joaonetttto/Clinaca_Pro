@@ -173,6 +173,13 @@ const Servicos = () => {
     toast({ title: currentlyActive ? "Serviço desativado" : "Serviço ativado" });
   };
 
+  const confirmDeactivate = async () => {
+    if (!pendingDeactivate) return;
+    await toggleActive(pendingDeactivate.id, true);
+    setPendingDeactivate(null);
+  };
+
+
   return (
     <AppLayout>
       <div className="p-6 lg:p-8 space-y-6">
