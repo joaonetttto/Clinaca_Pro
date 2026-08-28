@@ -171,6 +171,14 @@ const Usuarios = () => {
     setSavingDetails(false);
   };
 
+  const requestToggleActive = (member: StaffMember) => {
+    if (member.is_active) {
+      setPendingDeactivate(member);
+    } else {
+      handleToggleActive(member);
+    }
+  };
+
   const handleToggleActive = async (member: StaffMember) => {
     const { error } = await supabase.functions.invoke("manage-staff", {
       body: { action: "toggle_active", userId: member.user_id, is_active: !member.is_active },
