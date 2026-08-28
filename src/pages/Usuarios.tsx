@@ -522,6 +522,34 @@ const Usuarios = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={!!pendingDeactivate}
+        onOpenChange={(o) => !o && setPendingDeactivate(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desativar usuário?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDeactivate?.full_name || "Este usuário"} perderá o acesso ao sistema
+              imediatamente e não poderá mais fazer login. Os dados e registros criados por ele
+              permanecem no histórico da clínica. Você pode reativar o acesso depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (pendingDeactivate) handleToggleActive(pendingDeactivate);
+                setPendingDeactivate(null);
+              }}
+            >
+              Desativar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 };
