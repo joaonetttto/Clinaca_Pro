@@ -80,6 +80,7 @@ const Usuarios = () => {
 
   // detail dialog
   const [selected, setSelected] = useState<StaffMember | null>(null);
+  const [pendingDeactivate, setPendingDeactivate] = useState<StaffMember | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<AppRole>("medico");
   const [savingDetails, setSavingDetails] = useState(false);
