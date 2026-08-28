@@ -425,6 +425,26 @@ const Servicos = () => {
             )}
           </CardContent>
         </Card>
+
+        <AlertDialog
+          open={!!pendingDeactivate}
+          onOpenChange={(o) => !o && setPendingDeactivate(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Desativar serviço?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O serviço{pendingDeactivate ? ` "${pendingDeactivate.name}"` : ""} deixará de aparecer
+                nas opções de novos agendamentos. Os agendamentos e registros financeiros já
+                existentes não serão alterados, e você pode reativá-lo a qualquer momento.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmDeactivate}>Desativar</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </AppLayout>
   );
