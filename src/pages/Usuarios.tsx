@@ -399,7 +399,7 @@ const Usuarios = () => {
                             size="sm"
                             variant="ghost"
                             disabled={member.user_id === currentUser?.id}
-                            onClick={() => handleToggleActive(member)}
+                            onClick={() => requestToggleActive(member)}
                             title={member.is_active ? "Desativar" : "Ativar"}
                           >
                             {member.is_active ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
