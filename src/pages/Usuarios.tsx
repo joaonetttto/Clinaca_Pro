@@ -471,7 +471,7 @@ const Usuarios = () => {
                 <Button
                   variant="outline" size="sm"
                   disabled={selected.user_id === currentUser?.id}
-                  onClick={() => handleToggleActive(selected)}
+                  onClick={() => requestToggleActive(selected)}
                   className="gap-2"
                 >
                   {selected.is_active
