@@ -32,18 +32,26 @@ serve(async (req) => {
     const { data: { user: caller }, error: uErr } = await userClient.auth.getUser();
     if (uErr || !caller) return json({ error: "Não autorizado" }, 401);
 
-    // Resolve caller's clinic and admin role directly (helpers live in a
-    // private schema and are not reachable via the public API/PostgREST).
+    // Resolve caller's clinic and roles (helpers live in a private schema
+    // and are not reachable via the public API/PostgREST).
     const { data: profile } = await admin
       .from("profiles").select("clinic_id").eq("user_id", caller.id).maybeSingle();
-    const clinicId = profile?.clinic_id;
-    if (!clinicId) return json({ error: "Clínica não encontrada" }, 400);
-    const { data: adminRole } = await admin
-      .from("user_roles").select("user_id")
-      .eq("user_id", caller.id).eq("role", "admin").eq("clinic_id", clinicId).maybeSingle();
-    if (!adminRole) return json({ error: "Apenas administradores" }, 403);
+    const { data: callerRoles } = await admin
+      .from("user_roles").select("role, clinic_id").eq("user_id", caller.id);
 
-    const body = await req.json();
+    const isAdmin = !!callerRoles?.some((r) => r.role === "admin" || r.role === "super_admin");
+    if (!isAdmin) return json({ error: "Apenas administradores" }, 403);
+
+    // Admin may target their own clinic; super_admin can pass clinicId explicitly.
+    const bodyText = await req.text();
+    const parsedBody = bodyText ? JSON.parse(bodyText) : {};
+    const clinicId =
+      profile?.clinic_id ??
+      callerRoles?.find((r) => r.clinic_id)?.clinic_id ??
+      (parsedBody.clinicId as string | undefined);
+    if (!clinicId) return json({ error: "Clínica não encontrada" }, 400);
+
+    const body = parsedBody;
     const action = body.action as string;
 
     if (action === "list") {
