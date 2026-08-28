@@ -401,7 +401,11 @@ const Servicos = () => {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                onClick={() => toggleActive(s.id, s.is_active)}
+                                onClick={() =>
+                                  s.is_active
+                                    ? setPendingDeactivate({ id: s.id, name: s.name })
+                                    : toggleActive(s.id, false)
+                                }
                                 title={s.is_active ? "Desativar" : "Ativar"}
                               >
                                 {s.is_active ? (
