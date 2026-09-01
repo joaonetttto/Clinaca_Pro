@@ -14,7 +14,7 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
 } from "recharts";
-import { CurrencyTooltip, PercentTooltip, gridProps, axisProps, fmtBRL, fmtCompactBRL } from "@/components/charts/chart-theme";
+import { CurrencyTooltip, PercentTooltip, gridProps, axisProps, fmtCompactBRL } from "@/components/charts/chart-theme";
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.35 } } };

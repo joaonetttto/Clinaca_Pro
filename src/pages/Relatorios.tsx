@@ -15,8 +15,9 @@ import {
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, Legend, LabelList,
+  PieChart, Pie, Cell, AreaChart, Area, Legend, LabelList,
 } from "recharts";
+import { CurrencyTooltip, CountTooltip, gridProps, axisProps, fmtBRL, fmtCompactBRL } from "@/components/charts/chart-theme";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
