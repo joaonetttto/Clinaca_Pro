@@ -437,7 +437,7 @@ const Relatorios = () => {
                     <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
                       {byDoctor.map((entry, i) => (<Cell key={i} fill={entry.color} />))}
                     </Pie>
-                    <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any, p: any) => [`${fmtBRL(Number(v))} · ${p.payload.atendimentos} atend.`, p.payload.name]} />
+                    <Tooltip content={<PieDoctorTooltip />} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
