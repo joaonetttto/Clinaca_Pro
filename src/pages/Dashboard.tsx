@@ -372,19 +372,19 @@ const Dashboard = () => {
                     />
                   ) : (
                     <ResponsiveContainer width="100%" height={260}>
-                      <LineChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <AreaChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <defs>
                           <linearGradient id="cancelGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
-                            <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
+                            <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.3} />
+                            <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                        <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
-                        <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: "hsl(var(--border))" }} formatter={(v: any) => [`${v}%`, "Taxa"]} />
-                        <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={{ fill: "hsl(var(--destructive))", r: 4, strokeWidth: 0 }} activeDot={{ r: 6 }} fill="url(#cancelGrad)" animationDuration={700} />
-                      </LineChart>
+                        <CartesianGrid {...gridProps} />
+                        <XAxis dataKey="mes" {...axisProps} />
+                        <YAxis {...axisProps} tickFormatter={(v) => `${v}%`} width={40} />
+                        <Tooltip content={<PercentTooltip />} cursor={{ stroke: "hsl(var(--border))", strokeDasharray: "4 4" }} />
+                        <Area type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} fill="url(#cancelGrad)" name="Taxa" dot={{ fill: "hsl(var(--destructive))", r: 3, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                      </AreaChart>
                     </ResponsiveContainer>
                   )}
                 </CardContent>
