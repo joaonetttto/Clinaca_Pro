@@ -469,7 +469,7 @@ const Dashboard = () => {
                         <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} animationDuration={700}>
                           {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} stroke="hsl(var(--card))" strokeWidth={2} />))}
                         </Pie>
-                        <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                        <Tooltip content={<CurrencyTooltip />} />
                         <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
                       </PieChart>
                     </ResponsiveContainer>
