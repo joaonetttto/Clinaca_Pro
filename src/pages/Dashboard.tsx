@@ -11,15 +11,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  LineChart, Line, PieChart, Pie, Cell, Legend,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend,
 } from "recharts";
+import { CurrencyTooltip, PercentTooltip, gridProps, axisProps, fmtCompactBRL } from "@/components/charts/chart-theme";
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.35 } } };
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))"];
-const fmtBRL = (v: number) => `R$ ${Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
 const SectionTitle = ({ children, hint }: { children: React.ReactNode; hint?: string }) => (
   <div className="flex items-baseline justify-between mb-3">
@@ -162,14 +162,6 @@ const Dashboard = () => {
     { title: "Receita do Mês", value: `R$ ${monthRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, icon: DollarSign, color: "text-success", bg: "bg-success/10", path: "/financeiro" },
   ];
 
-  const tooltipStyle = {
-    background: "hsl(var(--card))",
-    border: "1px solid hsl(var(--border))",
-    borderRadius: "10px",
-    fontSize: "12px",
-    boxShadow: "0 8px 24px -8px hsl(var(--foreground) / 0.12)",
-    padding: "8px 12px",
-  };
   const legendStyle = { fontSize: 12, paddingTop: 8 } as const;
 
   return (
@@ -339,15 +331,25 @@ const Dashboard = () => {
                     />
                   ) : (
                     <ResponsiveContainer width="100%" height={260}>
-                      <BarChart data={monthlyEvolution} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={6}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                        <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v >= 1000 ? (v/1000).toFixed(1)+"k" : v}`} width={56} />
-                        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "hsl(var(--muted) / 0.4)" }} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                      <AreaChart data={monthlyEvolution} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity={0.35} />
+                            <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity={0.02} />
+                          </linearGradient>
+                          <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
+                            <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid {...gridProps} />
+                        <XAxis dataKey="mes" {...axisProps} />
+                        <YAxis {...axisProps} tickFormatter={fmtCompactBRL} width={64} />
+                        <Tooltip content={<CurrencyTooltip />} cursor={{ stroke: "hsl(var(--border))", strokeDasharray: "4 4" }} />
                         <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
-                        <Bar dataKey="receita" fill="hsl(var(--accent))" radius={[6, 6, 0, 0]} name="Receita" animationDuration={700} />
-                        <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[6, 6, 0, 0]} name="Despesa" animationDuration={700} />
-                      </BarChart>
+                        <Area type="monotone" dataKey="receita" stroke="hsl(var(--accent))" strokeWidth={2.5} fill="url(#revGrad)" name="Receita" dot={false} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                        <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" strokeWidth={2.5} fill="url(#expGrad)" name="Despesa" dot={false} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                      </AreaChart>
                     </ResponsiveContainer>
                   )}
                 </CardContent>
@@ -370,19 +372,19 @@ const Dashboard = () => {
                     />
                   ) : (
                     <ResponsiveContainer width="100%" height={260}>
-                      <LineChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <AreaChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <defs>
                           <linearGradient id="cancelGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
-                            <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
+                            <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.3} />
+                            <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                        <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
-                        <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: "hsl(var(--border))" }} formatter={(v: any) => [`${v}%`, "Taxa"]} />
-                        <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={{ fill: "hsl(var(--destructive))", r: 4, strokeWidth: 0 }} activeDot={{ r: 6 }} fill="url(#cancelGrad)" animationDuration={700} />
-                      </LineChart>
+                        <CartesianGrid {...gridProps} />
+                        <XAxis dataKey="mes" {...axisProps} />
+                        <YAxis {...axisProps} tickFormatter={(v) => `${v}%`} width={40} />
+                        <Tooltip content={<PercentTooltip />} cursor={{ stroke: "hsl(var(--border))", strokeDasharray: "4 4" }} />
+                        <Area type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} fill="url(#cancelGrad)" name="Taxa" dot={{ fill: "hsl(var(--destructive))", r: 3, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                      </AreaChart>
                     </ResponsiveContainer>
                   )}
                 </CardContent>
@@ -407,13 +409,19 @@ const Dashboard = () => {
                   <EmptyState icon={TrendingDown} title="Sem cancelamentos registrados" description="A taxa será calculada automaticamente conforme houver cancelamentos." compact />
                 ) : (
                   <ResponsiveContainer width="100%" height={260}>
-                    <LineChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                      <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
-                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
-                      <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [`${v}%`, "Taxa"]} />
-                      <Line type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={{ fill: "hsl(var(--destructive))", r: 4 }} activeDot={{ r: 6 }} animationDuration={700} />
-                    </LineChart>
+                    <AreaChart data={cancellationData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="cancelGradSimple" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.3} />
+                          <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid {...gridProps} />
+                      <XAxis dataKey="mes" {...axisProps} />
+                      <YAxis {...axisProps} tickFormatter={(v) => `${v}%`} width={40} />
+                      <Tooltip content={<PercentTooltip />} cursor={{ stroke: "hsl(var(--border))", strokeDasharray: "4 4" }} />
+                      <Area type="monotone" dataKey="taxa" stroke="hsl(var(--destructive))" strokeWidth={2.5} fill="url(#cancelGradSimple)" name="Taxa" dot={{ fill: "hsl(var(--destructive))", r: 3, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                    </AreaChart>
                   </ResponsiveContainer>
                 )}
               </CardContent>
@@ -461,7 +469,7 @@ const Dashboard = () => {
                         <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} animationDuration={700}>
                           {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} stroke="hsl(var(--card))" strokeWidth={2} />))}
                         </Pie>
-                        <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
+                        <Tooltip content={<CurrencyTooltip />} />
                         <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
                       </PieChart>
                     </ResponsiveContainer>

@@ -15,8 +15,9 @@ import {
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, Legend, LabelList,
+  PieChart, Pie, Cell, AreaChart, Area, Legend, LabelList,
 } from "recharts";
+import { CurrencyTooltip, CountTooltip, gridProps, axisProps, fmtBRL, fmtCompactBRL } from "@/components/charts/chart-theme";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -26,8 +27,6 @@ import * as XLSX from "xlsx";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--info))", "hsl(var(--destructive))", "hsl(var(--success))"];
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-
-const fmtBRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 type RangeMode = "month" | "custom";
 
@@ -163,7 +162,19 @@ const Relatorios = () => {
     enabled: !!clinicId && !!report,
   });
 
-  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px", padding: "8px 12px" };
+  const PieDoctorTooltip = ({ active, payload }: any) => {
+    if (!active || !payload?.length) return null;
+    const p = payload[0];
+    return (
+      <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-lg text-xs">
+        <p className="font-semibold text-foreground mb-1 flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full" style={{ background: p.payload.color }} />{p.name}
+        </p>
+        <p className="text-muted-foreground">{fmtBRL(Number(p.value))} · {p.payload.atendimentos} atend.</p>
+      </div>
+    );
+  };
+
 
   // Exports
   const exportPDF = () => {
@@ -326,11 +337,17 @@ const Relatorios = () => {
             <CardContent>
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [v, "Atendimentos"]} />
-                  <Bar dataKey="atendimentos" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]}>
+                  <defs>
+                    <linearGradient id="apptGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={1} />
+                      <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.55} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="dia" {...axisProps} />
+                  <YAxis {...axisProps} allowDecimals={false} />
+                  <Tooltip content={<CountTooltip />} cursor={{ fill: "hsl(var(--muted) / 0.35)" }} />
+                  <Bar dataKey="atendimentos" fill="url(#apptGrad)" radius={[6, 6, 0, 0]} name="Atendimentos" animationDuration={900} animationEasing="ease-out">
                     <LabelList dataKey="atendimentos" position="top" style={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} formatter={(v: any) => v > 0 ? v : ""} />
                   </Bar>
                 </BarChart>
@@ -381,15 +398,25 @@ const Relatorios = () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `R$${v}`} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="receita" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} name="Receita" />
-                  <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
-                </BarChart>
+                <AreaChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="revGradRel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--success))" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="hsl(var(--success))" stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="expGradRel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
+                      <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="dia" {...axisProps} />
+                  <YAxis {...axisProps} tickFormatter={fmtCompactBRL} width={64} />
+                  <Tooltip content={<CurrencyTooltip />} cursor={{ stroke: "hsl(var(--border))", strokeDasharray: "4 4" }} />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} iconType="circle" iconSize={8} />
+                  <Area type="monotone" dataKey="receita" stroke="hsl(var(--success))" strokeWidth={2.5} fill="url(#revGradRel)" name="Receita" dot={false} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                  <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" strokeWidth={2.5} fill="url(#expGradRel)" name="Despesa" dot={false} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                </AreaChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
@@ -410,7 +437,7 @@ const Relatorios = () => {
                     <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
                       {byDoctor.map((entry, i) => (<Cell key={i} fill={entry.color} />))}
                     </Pie>
-                    <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any, p: any) => [`${fmtBRL(Number(v))} · ${p.payload.atendimentos} atend.`, p.payload.name]} />
+                    <Tooltip content={<PieDoctorTooltip />} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
