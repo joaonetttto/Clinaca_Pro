@@ -162,7 +162,19 @@ const Relatorios = () => {
     enabled: !!clinicId && !!report,
   });
 
-  const tooltipStyle = { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px", padding: "8px 12px" };
+  const PieDoctorTooltip = ({ active, payload }: any) => {
+    if (!active || !payload?.length) return null;
+    const p = payload[0];
+    return (
+      <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-lg text-xs">
+        <p className="font-semibold text-foreground mb-1 flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full" style={{ background: p.payload.color }} />{p.name}
+        </p>
+        <p className="text-muted-foreground">{fmtBRL(Number(p.value))} · {p.payload.atendimentos} atend.</p>
+      </div>
+    );
+  };
+
 
   // Exports
   const exportPDF = () => {
