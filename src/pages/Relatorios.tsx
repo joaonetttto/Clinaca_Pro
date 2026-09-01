@@ -398,15 +398,25 @@ const Relatorios = () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `R$${v}`} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: any, n: any) => [fmtBRL(Number(v)), n]} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="receita" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} name="Receita" />
-                  <Bar dataKey="despesa" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Despesa" />
-                </BarChart>
+                <AreaChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="revGradRel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--success))" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="hsl(var(--success))" stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="expGradRel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
+                      <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="dia" {...axisProps} />
+                  <YAxis {...axisProps} tickFormatter={fmtCompactBRL} width={64} />
+                  <Tooltip content={<CurrencyTooltip />} cursor={{ stroke: "hsl(var(--border))", strokeDasharray: "4 4" }} />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} iconType="circle" iconSize={8} />
+                  <Area type="monotone" dataKey="receita" stroke="hsl(var(--success))" strokeWidth={2.5} fill="url(#revGradRel)" name="Receita" dot={false} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                  <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" strokeWidth={2.5} fill="url(#expGradRel)" name="Despesa" dot={false} activeDot={{ r: 5, strokeWidth: 0 }} animationDuration={900} animationEasing="ease-out" />
+                </AreaChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
