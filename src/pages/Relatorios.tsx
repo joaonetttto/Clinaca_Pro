@@ -337,11 +337,17 @@ const Relatorios = () => {
             <CardContent>
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={dailySeries} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: any) => [v, "Atendimentos"]} />
-                  <Bar dataKey="atendimentos" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]}>
+                  <defs>
+                    <linearGradient id="apptGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={1} />
+                      <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.55} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="dia" {...axisProps} />
+                  <YAxis {...axisProps} allowDecimals={false} />
+                  <Tooltip content={<CountTooltip />} cursor={{ fill: "hsl(var(--muted) / 0.35)" }} />
+                  <Bar dataKey="atendimentos" fill="url(#apptGrad)" radius={[6, 6, 0, 0]} name="Atendimentos" animationDuration={900} animationEasing="ease-out">
                     <LabelList dataKey="atendimentos" position="top" style={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} formatter={(v: any) => v > 0 ? v : ""} />
                   </Bar>
                 </BarChart>
