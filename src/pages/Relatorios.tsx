@@ -152,12 +152,14 @@ const Relatorios = () => {
         const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids).eq("is_active", true);
         (profs ?? []).forEach(p => { nameMap[p.user_id] = p.full_name; });
       }
-      return Object.entries(counts).map(([id, v], i) => ({
-        name: nameMap[id] || "—",
-        receita: v.revenue,
-        atendimentos: v.count,
-        color: COLORS[i % COLORS.length],
-      })).sort((a, b) => b.receita - a.receita);
+      return Object.entries(counts)
+        .filter(([id]) => id === "outros" || nameMap[id])
+        .map(([id, v], i) => ({
+          name: nameMap[id] || "Sem profissional",
+          receita: v.revenue,
+          atendimentos: v.count,
+          color: COLORS[i % COLORS.length],
+        })).sort((a, b) => b.receita - a.receita);
     },
     enabled: !!clinicId && !!report,
   });
