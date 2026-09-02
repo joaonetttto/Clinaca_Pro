@@ -434,7 +434,7 @@ const Relatorios = () => {
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <PieChart>
-                    <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                    <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name">
                       {byDoctor.map((entry, i) => (<Cell key={i} fill={entry.color} />))}
                     </Pie>
                     <Tooltip content={<PieDoctorTooltip />} />
