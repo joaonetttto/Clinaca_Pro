@@ -149,15 +149,17 @@ const Relatorios = () => {
       const ids = Object.keys(counts).filter(i => i !== "outros");
       let nameMap: Record<string, string> = { outros: "Sem profissional" };
       if (ids.length) {
-        const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+        const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids).eq("is_active", true);
         (profs ?? []).forEach(p => { nameMap[p.user_id] = p.full_name; });
       }
-      return Object.entries(counts).map(([id, v], i) => ({
-        name: nameMap[id] || "—",
-        receita: v.revenue,
-        atendimentos: v.count,
-        color: COLORS[i % COLORS.length],
-      })).sort((a, b) => b.receita - a.receita);
+      return Object.entries(counts)
+        .filter(([id]) => id === "outros" || nameMap[id])
+        .map(([id, v], i) => ({
+          name: nameMap[id] || "Sem profissional",
+          receita: v.revenue,
+          atendimentos: v.count,
+          color: COLORS[i % COLORS.length],
+        })).sort((a, b) => b.receita - a.receita);
     },
     enabled: !!clinicId && !!report,
   });
@@ -434,7 +436,7 @@ const Relatorios = () => {
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <PieChart>
-                    <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                    <Pie data={byDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="receita" nameKey="name">
                       {byDoctor.map((entry, i) => (<Cell key={i} fill={entry.color} />))}
                     </Pie>
                     <Tooltip content={<PieDoctorTooltip />} />
