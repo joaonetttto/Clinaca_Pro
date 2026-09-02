@@ -149,7 +149,7 @@ const Relatorios = () => {
       const ids = Object.keys(counts).filter(i => i !== "outros");
       let nameMap: Record<string, string> = { outros: "Sem profissional" };
       if (ids.length) {
-        const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+        const { data: profs } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids).eq("is_active", true);
         (profs ?? []).forEach(p => { nameMap[p.user_id] = p.full_name; });
       }
       return Object.entries(counts).map(([id, v], i) => ({
