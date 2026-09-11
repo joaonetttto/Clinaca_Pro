@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { IDLE_LOGOUT_FLAG } from "@/components/IdleTimeoutGuard";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Stethoscope, Eye, EyeOff, ArrowLeft } from "lucide-react";
@@ -39,6 +40,13 @@ const Login = () => {
 
   const navigate = useNavigate();
   const { session, role } = useAuth();
+
+  useEffect(() => {
+    if (sessionStorage.getItem(IDLE_LOGOUT_FLAG)) {
+      sessionStorage.removeItem(IDLE_LOGOUT_FLAG);
+      toast.warning("Sessão expirada por inatividade. Faça login novamente para continuar.", { duration: 8000 });
+    }
+  }, []);
 
   if (session) {
     return <Navigate to={role === "super_admin" ? "/admin-saas" : "/dashboard"} replace />;
