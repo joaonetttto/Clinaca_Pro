@@ -22,6 +22,7 @@ import IdentidadeVisual from "./pages/IdentidadeVisual";
 import MinhaAssinatura from "./pages/MinhaAssinatura";
 import Notificacoes from "./pages/Notificacoes";
 import AdminSaaS from "./pages/AdminSaaS";
+import Auditoria from "./pages/Auditoria";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -51,6 +52,7 @@ const App = () => (
                 <Route path="/usuarios" element={<ProtectedRoute allowedRoles={["admin"]}><Usuarios /></ProtectedRoute>} />
                 <Route path="/minha-assinatura" element={<ProtectedRoute allowedRoles={["admin"]}><MinhaAssinatura /></ProtectedRoute>} />
                 <Route path="/notificacoes" element={<ProtectedRoute allowedRoles={["admin", "medico", "recepcionista"]}><Notificacoes /></ProtectedRoute>} />
+                <Route path="/auditoria" element={<ProtectedRoute allowedRoles={["admin"]}><Auditoria /></ProtectedRoute>} />
                 <Route path="/admin-saas" element={<ProtectedRoute allowedRoles={["super_admin"]}><AdminSaaS /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
