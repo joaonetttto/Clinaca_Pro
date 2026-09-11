@@ -1,86 +1,54 @@
-# Lembrete automático de consulta por e-mail
+# Auditoria de segurança — pontos ainda não analisados
 
-Resposta às suas 3 perguntas antes de qualquer código.
+Relatório do estado atual (verificado nesta sessão) e proposta de correções. Nada foi alterado.
 
-## 1. Paciente já tem e-mail cadastrado?
+## Resultado por item
 
-Sim. A tabela `patients` já tem a coluna `email` (opcional, `text | null`), e o formulário de cadastro/edição de paciente já coleta esse campo. **Nada precisa mudar no schema.**
+**1. Força bruta no login — RISCO ALTO**
+Não existe nenhum controle próprio: o login chama a autenticação direto do navegador, sem contagem de tentativas, sem bloqueio temporário e sem CAPTCHA. Só valem os limites genéricos da plataforma.
 
-Ponto de atenção: como o campo é opcional, muitos pacientes antigos podem estar sem e-mail. O envio precisa simplesmente pular (silenciosamente, com log) quem não tem e-mail — não é erro, é ausência de dado. Vale um aviso visual futuro no cadastro ("sem e-mail = sem lembrete"), mas isso é polimento, não bloqueia.
+**2. Log de auditoria — RISCO ALTO (LGPD)**
+Não há nenhuma tabela nem gatilho de auditoria no banco. Hoje não é possível saber quem abriu ou alterou um prontuário ou um lançamento financeiro. Só existem os campos `created_by_user_id` em pacientes e agendamentos. Para dado de saúde isso é insuficiente para rastreabilidade.
 
-## 2. Estratégia técnica mais simples dentro do stack atual
+**3. Expiração de sessão — RISCO MÉDIO**
+A sessão renova o token automaticamente e é persistida no navegador; não há bloqueio por inatividade. Um computador de recepção aberto continua logado indefinidamente.
 
-O projeto **já tem toda a base pronta** para isso — não precisamos inventar nada novo:
+**4. XSS em texto livre — RISCO BAIXO**
+Todo texto (diagnóstico, prescrição, observações, alergias) é renderizado como texto puro pelo React, que já escapa HTML. O único uso de inserção de HTML bruto está num componente de gráfico da biblioteca padrão, com valores gerados internamente (cores) — não recebe entrada do usuário. Sem falha explorável encontrada. Pendência menor: não há limite de tamanho nos campos longos.
 
-- Tabela `patient_reminders` já existe, com colunas `reminder_type`, `channel`, `status`, `scheduled_for`, `message`, `appointment_id`, `patient_id`, `clinic_id`.
-- A função `createAppointmentReminders()` em `src/lib/notifications.ts` **já insere** dois registros por agendamento: um "confirmation" (imediato) e um "24h_before" (24h antes da consulta), com `channel: "system"` e `status: "pending"`.
-- A função `cancelAppointmentReminders()` já marca esses lembretes como `cancelled` quando o agendamento é cancelado.
+**5. RLS em todas as tabelas — OK**
+As 15 tabelas do banco estão com RLS habilitado e todas possuem políticas (mínimo 1, máximo 6). O verificador automático do banco não retornou nenhum alerta.
 
-Ou seja, a fila de lembretes já está sendo alimentada. Só falta o **worker** que consome essa fila e envia e-mail.
+**6. Exposição de dados pessoais — RISCO MÉDIO**
+Nenhuma gravação de log com dados de paciente nas funções do servidor. Porém as telas de Prontuário e Financeiro baixam a lista completa de pacientes com CPF para o navegador só para alimentar a busca, inclusive para a recepção; e o CPF é armazenado em texto puro. Exposição maior que a necessária.
 
-Fluxo proposto (mínimo viável):
+**7. Política de senha — RISCO MÉDIO**
+Exigência mínima de 6 caracteres, sem exigir variedade de caracteres, no cadastro da clínica, no cadastro de equipe, na redefinição feita pelo admin e na troca obrigatória. A verificação de senha vazada está ativa, mas 6 caracteres é fraco para dado de saúde. Além disso a senha temporária padrão da equipe é conhecida e igual para todos.
 
-```text
-[Agendamento criado]
-   └─> createAppointmentReminders() insere 2 linhas em patient_reminders (já existe)
+**8. Credenciais no front-end — OK**
+Nenhuma chave privada, token ou senha no código do navegador. A única chave presente é a pública do backend, protegida pelas regras de acesso. As chaves de serviço são lidas apenas dentro das funções do servidor.
 
-[pg_cron a cada 5 min]
-   └─> chama edge function send-appointment-reminders
-        ├─ SELECT * FROM patient_reminders
-        │   WHERE status='pending'
-        │     AND scheduled_for <= now()
-        │     AND channel IN ('system','email')
-        ├─ Para cada: busca paciente + agendamento + clínica
-        ├─ Se paciente tem email: envia via Resend
-        ├─ UPDATE patient_reminders SET status='sent', sent_at=now()
-        └─ Se falhar: status='failed', error_message=...
-```
+## Gravidade resumida
 
-Detalhes de escolha:
-- **Cron a cada 5 min**, não diário: pega tanto o "confirmation" (imediato) quanto o "24h_before" no momento certo, sem precisar de duas rotinas.
-- **Uma única edge function** (`send-appointment-reminders`) processa ambos os tipos e escolhe o template pelo `reminder_type`.
-- **Idempotência** garantida pelo próprio `status='pending'` → `sent` (a linha sai da fila depois de enviada).
-- Ajuste pequeno no `createAppointmentReminders`: gravar `channel: 'email'` quando o paciente tem e-mail, mantendo `'system'` como fallback. Assim o worker filtra corretamente.
-- Ajuste opcional em `NotificationPreferencesDialog`: expor um toggle "enviar lembretes por e-mail ao paciente" a nível de clínica (respeitando o padrão que você já usa em `notification_preferences`).
+| Gravidade | Itens |
+|---|---|
+| Alta | Força bruta no login; ausência de log de auditoria |
+| Média | Sem timeout de sessão; CPF trafegando além do necessário; senha mínima fraca |
+| Baixa | Falta de limite de tamanho em campos de texto livre |
+| Sem problema | RLS em todas as tabelas; credenciais no front-end; XSS |
 
-## 3. Configuração externa que depende de você
+## Correções propostas (se aprovar, implemento nesta ordem)
 
-**Recomendação:** usar **Lovable Emails** (infra de e-mail nativa da plataforma) em vez de Resend direto. Motivos:
+1. **Log de auditoria**: nova tabela `audit_logs` (usuário, clínica, tabela, registro, ação, data) com gatilhos em `medical_records`, `financial_records` e `patients` para escrita/alteração, mais registro de leitura de prontuário feito pelo app. RLS: só admin da clínica e super admin leem; ninguém edita ou apaga.
+2. **Força bruta**: tabela de tentativas de login por e-mail/IP e função de servidor que bloqueia por 15 minutos após 5 falhas, com mensagem clara na tela de login.
+3. **Timeout de inatividade**: encerrar a sessão após 30 minutos sem interação, com aviso 1 minuto antes.
+4. **Política de senha**: elevar para 8 caracteres com letra e número em todos os pontos (cadastro, equipe, redefinição, troca obrigatória), com indicador de força; senha temporária passa a ser gerada aleatória por funcionário.
+5. **Redução de exposição de CPF**: buscas de paciente passam a consultar sob demanda no servidor em vez de baixar a lista inteira; CPF exibido mascarado (•••.456.789-••) fora da ficha do paciente.
+6. **Limite de tamanho** nos campos de texto livre do prontuário e observações.
 
-- Já tem fila, retries, DLQ, tabelas de log e suppression list prontas.
-- Menos código, menos secrets pra gerenciar, mesma qualidade de entrega.
-- Resend continua sendo opção se você quiser explicitamente — respeito a escolha.
+## Detalhes técnicos
 
-Nos dois caminhos você precisa de **um domínio próprio** (não existe remetente compartilhado grátis). O que muda é onde o DNS é configurado.
-
-### Caminho A — Lovable Emails (recomendado)
-Você precisa:
-1. Ter um domínio (ex: `suaclinica.com.br`). Se não tiver, comprar em qualquer registrador.
-2. Passar pelo assistente de configuração de e-mail dentro do Lovable (eu abro pra você no momento da implementação). Ele te dá os registros NS a colocar no seu registrador.
-3. Aguardar a verificação DNS (pode levar de minutos a 72h).
-
-Não precisa criar conta em lugar nenhum, não precisa gerar API key manualmente.
-
-### Caminho B — Resend
-Você precisa:
-1. Criar conta no [resend.com](https://resend.com).
-2. Verificar seu domínio lá (adicionar SPF/DKIM no DNS).
-3. Gerar uma API key e me avisar — eu peço pra você adicionar em Project Settings → Secrets como `RESEND_API_KEY`.
-
-Nos dois casos, **sem domínio verificado, o envio real não funciona** — só dá pra mandar e-mail de teste pro dono da conta.
-
-## Escopo desta primeira entrega (quando aprovar)
-
-- Ajustar `createAppointmentReminders` para setar `channel='email'` quando paciente tem e-mail.
-- Criar edge function `send-appointment-reminders` (worker da fila).
-- Criar template de e-mail "Lembrete de consulta" (assunto, corpo com clínica, profissional, data/hora, serviço).
-- Agendar via `pg_cron` a cada 5 minutos.
-- Painel: nenhuma UI nova nesta primeira leva — status dos envios fica visível em `patient_reminders` e podemos expor depois se você quiser.
-
-Fora de escopo (fica pra depois se quiser): SMS/WhatsApp, template editor visual, reenvio manual pela UI, opt-out do paciente por link.
-
-## O que eu preciso de você antes de programar
-
-1. Confirmar caminho **A (Lovable Emails)** ou **B (Resend)**.
-2. Me dizer se você já tem um domínio disponível pra usar como remetente.
-3. Confirmar a cadência: **um único lembrete 24h antes** (mais o "confirmation" imediato que já é criado hoje), ou você quer também **1h antes** / **no dia**?
+- `audit_logs` com `GRANT` explícito e políticas de leitura via função de papel existente; gatilhos `AFTER INSERT/UPDATE` gravando `auth.uid()`, `to_jsonb(OLD/NEW)` reduzido aos campos alterados.
+- Tentativas de login registradas por função de borda pública (sem JWT) chamada antes do `signInWithPassword`, para não depender do cliente.
+- Timeout implementado em `AuthContext` com escuta de eventos de interação e `signOut` ao expirar.
+- Validação de senha centralizada em `src/lib/masks.ts` (ou novo `src/lib/password.ts`) e replicada nas funções `register-clinic`, `register-staff` e `manage-staff`.
