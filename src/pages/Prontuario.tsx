@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { maskCPF, onlyDigits } from "@/lib/masks";
+import { logMedicalRecordView } from "@/lib/audit";
 import { cn } from "@/lib/utils";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
@@ -132,7 +133,12 @@ const Prontuario = () => {
   const togglePatient = (pid: string) => {
     setExpandedPatients((prev) => {
       const next = new Set(prev);
-      if (next.has(pid)) next.delete(pid); else next.add(pid);
+      if (next.has(pid)) {
+        next.delete(pid);
+      } else {
+        next.add(pid);
+        logMedicalRecordView({ clinicId, userId: user?.id ?? null, patientId: pid });
+      }
       return next;
     });
   };

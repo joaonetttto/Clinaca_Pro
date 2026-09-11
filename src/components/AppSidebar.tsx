@@ -18,6 +18,7 @@ import {
   CreditCard,
   Building2,
   Bell,
+  ShieldCheck,
 } from "lucide-react";
 import { useBranding } from "@/contexts/BrandingContext";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ const navItems = [
   { title: "Relatórios", icon: BarChart3, path: "/relatorios" },
   { title: "Notificações", icon: Bell, path: "/notificacoes" },
   { title: "Usuários", icon: UserCog, path: "/usuarios" },
+  { title: "Log de Auditoria", icon: ShieldCheck, path: "/auditoria" },
   { title: "Identidade Visual", icon: Palette, path: "/identidade-visual" },
   { title: "Minha Assinatura", icon: CreditCard, path: "/minha-assinatura" },
   { title: "Configurações", icon: Settings, path: "/configuracoes" },
