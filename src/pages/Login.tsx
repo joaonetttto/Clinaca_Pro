@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { IDLE_LOGOUT_FLAG } from "@/components/IdleTimeoutGuard";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Stethoscope, Eye, EyeOff, ArrowLeft } from "lucide-react";
