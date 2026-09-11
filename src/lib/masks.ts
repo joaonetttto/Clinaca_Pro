@@ -11,6 +11,16 @@ export function maskCPF(v: string): string {
   return out;
 }
 
+/**
+ * CPF parcialmente oculto para listagens e buscas: •••.456.789-••
+ * O valor completo só deve aparecer na ficha detalhada do paciente.
+ */
+export function redactCPF(v?: string | null): string {
+  const d = onlyDigits(v || "");
+  if (d.length !== 11) return d ? "•••.•••.•••-••" : "";
+  return `•••.${d.slice(3, 6)}.${d.slice(6, 9)}-••`;
+}
+
 export function isValidCPF(v: string): boolean {
   return onlyDigits(v).length === 11;
 }
