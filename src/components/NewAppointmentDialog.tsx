@@ -198,6 +198,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
     queryClient.invalidateQueries({ queryKey: ["today-appointments"] });
     setForm({ patient_id: "", doctor_id: "", service_id: "", appointment_date: form.appointment_date, appointment_time: "08:00", status: "agendado", notes: "" });
+    setSelectedPatientInfo(null);
+    setPatientSearch("");
     setServicePrice("");
     setServiceDuration(30);
     setOpen(false);
@@ -243,6 +245,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
                           value={p.id}
                           onSelect={() => {
                             set("patient_id", p.id);
+                            setSelectedPatientInfo(p);
                             setPatientPickerOpen(false);
                           }}
                         >
