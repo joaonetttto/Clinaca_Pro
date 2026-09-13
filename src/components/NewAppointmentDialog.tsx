@@ -13,7 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { maskCPF } from "@/lib/masks";
+import { redactCPF } from "@/lib/masks";
+import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 import { notify, createAppointmentReminders } from "@/lib/notifications";
 
@@ -50,19 +51,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
 
   const set = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients-list", clinicId],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase
-        .from("patients")
-        .select("id, full_name, cpf")
-        .eq("clinic_id", clinicId)
-        .order("full_name");
-      return data ?? [];
-    },
-    enabled: !!clinicId && open,
-  });
+  const [patientSearch, setPatientSearch] = useState("");
+  const { patients, isSearching } = usePatientSearch(clinicId, patientSearch, open);
 
   const { data: doctors = [] } = useQuery({
     queryKey: ["doctors-list", clinicId],
