@@ -62,7 +62,7 @@ const Pacientes = () => {
             <p className="text-muted-foreground text-sm mt-0.5">
               {isLoading ? "Carregando registros..." : `${patients.length} ${patients.length === 1 ? "paciente cadastrado" : "pacientes cadastrados"}`}
               {search && !isLoading && (
-                <span className="ml-1">· {filtered.length} {filtered.length === 1 ? "resultado" : "resultados"}</span>
+                <span className="ml-1">· {patients.length} {patients.length === 1 ? "resultado" : "resultados"}</span>
               )}
             </p>
           </div>
@@ -100,7 +100,7 @@ const Pacientes = () => {
 
         {isLoading ? (
           <LoadingSkeleton variant="list" rows={5} />
-        ) : filtered.length === 0 ? (
+        ) : patients.length === 0 ? (
           <Card>
             <CardContent className="p-0">
               <EmptyState
@@ -118,7 +118,7 @@ const Pacientes = () => {
           </Card>
         ) : (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid gap-2.5">
-            {filtered.map((patient: any, i: number) => (
+            {patients.map((patient: any, i: number) => (
               <motion.div
                 key={patient.id}
                 initial={{ opacity: 0, y: 6 }}
@@ -150,7 +150,7 @@ const Pacientes = () => {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1">
                           <InfoChip icon={IdCard}>
-                            {patient.cpf ? maskCPF(patient.cpf) : <span className="italic opacity-60">CPF não informado</span>}
+                            {patient.cpf ? redactCPF(patient.cpf) : <span className="italic opacity-60">CPF não informado</span>}
                           </InfoChip>
                           <InfoChip icon={Phone}>
                             {patient.phone ? maskPhone(patient.phone) : <span className="italic opacity-60">Sem telefone</span>}
