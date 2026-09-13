@@ -102,6 +102,8 @@ const Prontuario = () => {
     toast({ title: "Prontuário registrado!" });
     queryClient.invalidateQueries({ queryKey: ["medical-records"] });
     setForm({ patient_id: "", service_id: "", diagnosis: "", prescription: "", notes: "" });
+    setSelectedPatientInfo(null);
+    setPatientSearch("");
     setOpen(false);
   };
 
