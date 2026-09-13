@@ -18,7 +18,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { maskCPF, onlyDigits } from "@/lib/masks";
+import { redactCPF, onlyDigits } from "@/lib/masks";
+import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { logMedicalRecordView } from "@/lib/audit";
 import { cn } from "@/lib/utils";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
@@ -68,15 +69,9 @@ const Prontuario = () => {
     enabled: !!clinicId,
   });
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients-list-prontuario", clinicId],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase.from("patients").select("id, full_name, cpf").eq("clinic_id", clinicId).order("full_name");
-      return data ?? [];
-    },
-    enabled: !!clinicId,
-  });
+  const [patientSearch, setPatientSearch] = useState("");
+  const [selectedPatientInfo, setSelectedPatientInfo] = useState<any | null>(null);
+  const { patients, isSearching } = usePatientSearch(clinicId, patientSearch, open);
 
   const { data: services = [] } = useQuery({
     queryKey: ["active-services-prontuario", clinicId],
@@ -107,6 +102,8 @@ const Prontuario = () => {
     toast({ title: "Prontuário registrado!" });
     queryClient.invalidateQueries({ queryKey: ["medical-records"] });
     setForm({ patient_id: "", service_id: "", diagnosis: "", prescription: "", notes: "" });
+    setSelectedPatientInfo(null);
+    setPatientSearch("");
     setOpen(false);
   };
 
@@ -143,7 +140,7 @@ const Prontuario = () => {
     });
   };
 
-  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const selectedPatient = selectedPatientInfo ?? patients.find((p: any) => p.id === form.patient_id);
 
   return (
     <AppLayout>
@@ -175,33 +172,25 @@ const Prontuario = () => {
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                      <Command
-                        filter={(value, search) => {
-                          const v = value.toLowerCase();
-                          const s = search.toLowerCase();
-                          const sd = onlyDigits(search);
-                          if (v.includes(s)) return 1;
-                          if (sd && v.replace(/\D/g, "").includes(sd)) return 1;
-                          return 0;
-                        }}
-                      >
-                        <CommandInput placeholder="Digite nome ou CPF..." />
+                      <Command shouldFilter={false}>
+                        <CommandInput placeholder="Digite nome ou CPF..." value={patientSearch} onValueChange={setPatientSearch} />
                         <CommandList>
-                          <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                          <CommandEmpty>{isSearching ? "Buscando..." : "Nenhum paciente encontrado."}</CommandEmpty>
                           <CommandGroup>
                             {patients.map((p: any) => (
                               <CommandItem
                                 key={p.id}
-                                value={`${p.full_name} ${p.cpf || ""}`}
+                                value={p.id}
                                 onSelect={() => {
                                   set("patient_id", p.id);
+                                  setSelectedPatientInfo(p);
                                   setPatientPopoverOpen(false);
                                 }}
                               >
                                 <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                                 <div className="flex flex-col">
                                   <span>{p.full_name}</span>
-                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {maskCPF(p.cpf)}</span>}
+                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {redactCPF(p.cpf)}</span>}
                                 </div>
                               </CommandItem>
                             ))}

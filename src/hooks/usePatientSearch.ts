@@ -21,16 +21,22 @@ export interface PatientSearchResult {
 /**
  * Busca pacientes sob demanda no servidor (nome ou CPF), sem baixar a base inteira.
  */
-export function usePatientSearch(clinicId: string | null, term: string, enabled = true, limit = 20) {
+export function usePatientSearch(
+  clinicId: string | null,
+  term: string,
+  enabled = true,
+  limit = 20,
+  selectFields = "id, full_name, cpf",
+) {
   const debounced = useDebounced(term.trim(), 300);
 
   const query = useQuery({
-    queryKey: ["patient-search", clinicId, debounced, limit],
-    queryFn: async (): Promise<PatientSearchResult[]> => {
+    queryKey: ["patient-search", clinicId, debounced, limit, selectFields],
+    queryFn: async (): Promise<any[]> => {
       if (!clinicId) return [];
       let q = supabase
         .from("patients")
-        .select("id, full_name, cpf")
+        .select(selectFields)
         .eq("clinic_id", clinicId)
         .order("full_name")
         .limit(limit);
@@ -40,7 +46,7 @@ export function usePatientSearch(clinicId: string | null, term: string, enabled 
         q = digits.length >= 3 ? q.ilike("cpf", `%${digits}%`) : q.ilike("full_name", `%${debounced}%`);
       }
       const { data } = await q;
-      return (data ?? []) as PatientSearchResult[];
+      return (data ?? []) as any[];
     },
     enabled: enabled && !!clinicId,
   });

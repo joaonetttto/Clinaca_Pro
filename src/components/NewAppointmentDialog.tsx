@@ -13,7 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { maskCPF } from "@/lib/masks";
+import { redactCPF } from "@/lib/masks";
+import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 import { notify, createAppointmentReminders } from "@/lib/notifications";
 
@@ -50,19 +51,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
 
   const set = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients-list", clinicId],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase
-        .from("patients")
-        .select("id, full_name, cpf")
-        .eq("clinic_id", clinicId)
-        .order("full_name");
-      return data ?? [];
-    },
-    enabled: !!clinicId && open,
-  });
+  const [patientSearch, setPatientSearch] = useState("");
+  const { patients, isSearching } = usePatientSearch(clinicId, patientSearch, open);
 
   const { data: doctors = [] } = useQuery({
     queryKey: ["doctors-list", clinicId],
@@ -138,7 +128,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     setServiceDuration(svc?.duration_minutes ?? 30);
   };
 
-  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const [selectedPatientInfo, setSelectedPatientInfo] = useState<any | null>(null);
+  const selectedPatient = selectedPatientInfo ?? patients.find((p: any) => p.id === form.patient_id);
   const selectedDoctor = doctors.find((d: any) => d.user_id === form.doctor_id);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -207,6 +198,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     queryClient.invalidateQueries({ queryKey: ["agenda-appointments"] });
     queryClient.invalidateQueries({ queryKey: ["today-appointments"] });
     setForm({ patient_id: "", doctor_id: "", service_id: "", appointment_date: form.appointment_date, appointment_time: "08:00", status: "agendado", notes: "" });
+    setSelectedPatientInfo(null);
+    setPatientSearch("");
     setServicePrice("");
     setServiceDuration(30);
     setOpen(false);
@@ -241,27 +234,24 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                <Command
-                  filter={(value, search) => {
-                    return value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-                  }}
-                >
-                  <CommandInput placeholder="Digite o nome ou CPF..." />
+                <Command shouldFilter={false}>
+                  <CommandInput placeholder="Digite o nome ou CPF..." value={patientSearch} onValueChange={setPatientSearch} />
                   <CommandList>
-                    <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                    <CommandEmpty>{isSearching ? "Buscando..." : "Nenhum paciente encontrado."}</CommandEmpty>
                     <CommandGroup>
                       {patients.map((p: any) => (
                         <CommandItem
                           key={p.id}
-                          value={`${p.full_name} ${p.cpf ?? ""}`}
+                          value={p.id}
                           onSelect={() => {
                             set("patient_id", p.id);
+                            setSelectedPatientInfo(p);
                             setPatientPickerOpen(false);
                           }}
                         >
                           <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                           <span className="flex-1">{p.full_name}</span>
-                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{maskCPF(p.cpf)}</span>}
+                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{redactCPF(p.cpf)}</span>}
                         </CommandItem>
                       ))}
                     </CommandGroup>
