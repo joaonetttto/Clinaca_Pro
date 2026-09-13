@@ -170,33 +170,25 @@ const Prontuario = () => {
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                      <Command
-                        filter={(value, search) => {
-                          const v = value.toLowerCase();
-                          const s = search.toLowerCase();
-                          const sd = onlyDigits(search);
-                          if (v.includes(s)) return 1;
-                          if (sd && v.replace(/\D/g, "").includes(sd)) return 1;
-                          return 0;
-                        }}
-                      >
-                        <CommandInput placeholder="Digite nome ou CPF..." />
+                      <Command shouldFilter={false}>
+                        <CommandInput placeholder="Digite nome ou CPF..." value={patientSearch} onValueChange={setPatientSearch} />
                         <CommandList>
-                          <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                          <CommandEmpty>{isSearching ? "Buscando..." : "Nenhum paciente encontrado."}</CommandEmpty>
                           <CommandGroup>
                             {patients.map((p: any) => (
                               <CommandItem
                                 key={p.id}
-                                value={`${p.full_name} ${p.cpf || ""}`}
+                                value={p.id}
                                 onSelect={() => {
                                   set("patient_id", p.id);
+                                  setSelectedPatientInfo(p);
                                   setPatientPopoverOpen(false);
                                 }}
                               >
                                 <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                                 <div className="flex flex-col">
                                   <span>{p.full_name}</span>
-                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {maskCPF(p.cpf)}</span>}
+                                  {p.cpf && <span className="text-xs text-muted-foreground">CPF: {redactCPF(p.cpf)}</span>}
                                 </div>
                               </CommandItem>
                             ))}
