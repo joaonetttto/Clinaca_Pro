@@ -18,7 +18,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { maskCPF, onlyDigits } from "@/lib/masks";
+import { redactCPF, onlyDigits } from "@/lib/masks";
+import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { logMedicalRecordView } from "@/lib/audit";
 import { cn } from "@/lib/utils";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
@@ -68,15 +69,9 @@ const Prontuario = () => {
     enabled: !!clinicId,
   });
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients-list-prontuario", clinicId],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase.from("patients").select("id, full_name, cpf").eq("clinic_id", clinicId).order("full_name");
-      return data ?? [];
-    },
-    enabled: !!clinicId,
-  });
+  const [patientSearch, setPatientSearch] = useState("");
+  const [selectedPatientInfo, setSelectedPatientInfo] = useState<any | null>(null);
+  const { patients, isSearching } = usePatientSearch(clinicId, patientSearch, open);
 
   const { data: services = [] } = useQuery({
     queryKey: ["active-services-prontuario", clinicId],
@@ -143,7 +138,7 @@ const Prontuario = () => {
     });
   };
 
-  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const selectedPatient = selectedPatientInfo ?? patients.find((p: any) => p.id === form.patient_id);
 
   return (
     <AppLayout>
