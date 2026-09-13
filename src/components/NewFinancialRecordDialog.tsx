@@ -11,7 +11,7 @@ import { Plus, Check, ChevronsUpDown, TrendingUp, TrendingDown } from "lucide-re
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { redactCPF, onlyDigits } from "@/lib/masks";
 import { usePatientSearch } from "@/hooks/usePatientSearch";
