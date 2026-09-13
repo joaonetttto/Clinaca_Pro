@@ -231,19 +231,15 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                <Command
-                  filter={(value, search) => {
-                    return value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-                  }}
-                >
-                  <CommandInput placeholder="Digite o nome ou CPF..." />
+                <Command shouldFilter={false}>
+                  <CommandInput placeholder="Digite o nome ou CPF..." value={patientSearch} onValueChange={setPatientSearch} />
                   <CommandList>
-                    <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                    <CommandEmpty>{isSearching ? "Buscando..." : "Nenhum paciente encontrado."}</CommandEmpty>
                     <CommandGroup>
                       {patients.map((p: any) => (
                         <CommandItem
                           key={p.id}
-                          value={`${p.full_name} ${p.cpf ?? ""}`}
+                          value={p.id}
                           onSelect={() => {
                             set("patient_id", p.id);
                             setPatientPickerOpen(false);
@@ -251,7 +247,7 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
                         >
                           <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                           <span className="flex-1">{p.full_name}</span>
-                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{maskCPF(p.cpf)}</span>}
+                          {p.cpf && <span className="text-xs text-muted-foreground ml-2">{redactCPF(p.cpf)}</span>}
                         </CommandItem>
                       ))}
                     </CommandGroup>
