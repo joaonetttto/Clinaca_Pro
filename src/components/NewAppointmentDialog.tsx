@@ -128,7 +128,8 @@ export function NewAppointmentDialog({ defaultDate }: Props) {
     setServiceDuration(svc?.duration_minutes ?? 30);
   };
 
-  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const [selectedPatientInfo, setSelectedPatientInfo] = useState<any | null>(null);
+  const selectedPatient = selectedPatientInfo ?? patients.find((p: any) => p.id === form.patient_id);
   const selectedDoctor = doctors.find((d: any) => d.user_id === form.doctor_id);
 
   const handleSubmit = async (e: React.FormEvent) => {
