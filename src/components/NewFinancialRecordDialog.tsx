@@ -121,6 +121,8 @@ export function NewFinancialRecordDialog() {
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });
     queryClient.invalidateQueries({ queryKey: ["month-revenue"] });
     setForm({ type: "receita", amount: "", description: "", patient_id: "", payment_method: "", payment_status: "pendente", record_date: new Date().toISOString().split("T")[0], installments: "1" });
+    setSelectedPatientInfo(null);
+    setPatientSearch("");
     setLoading(false);
     setOpen(false);
   };
