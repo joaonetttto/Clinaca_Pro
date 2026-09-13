@@ -13,7 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { maskCPF, onlyDigits } from "@/lib/masks";
+import { redactCPF, onlyDigits } from "@/lib/masks";
+import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { notify } from "@/lib/notifications";
 
 // Currency helpers (BRL)
@@ -49,17 +50,11 @@ export function NewFinancialRecordDialog() {
 
   const set = (f: string, v: string) => setForm((p) => ({ ...p, [f]: v }));
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients-fin", clinicId],
-    queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase.from("patients").select("id, full_name, cpf").eq("clinic_id", clinicId).order("full_name");
-      return data ?? [];
-    },
-    enabled: !!clinicId && open,
-  });
+  const [patientSearch, setPatientSearch] = useState("");
+  const [selectedPatientInfo, setSelectedPatientInfo] = useState<any | null>(null);
+  const { patients, isSearching } = usePatientSearch(clinicId, patientSearch, open);
 
-  const selectedPatient = patients.find((p: any) => p.id === form.patient_id);
+  const selectedPatient = selectedPatientInfo ?? patients.find((p: any) => p.id === form.patient_id);
   const totalAmount = parseBRL(form.amount);
   const installments = Math.max(1, parseInt(form.installments) || 1);
   const perInstallment = useMemo(() => (installments > 1 ? totalAmount / installments : totalAmount), [totalAmount, installments]);
@@ -194,33 +189,25 @@ export function NewFinancialRecordDialog() {
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                <Command
-                  filter={(value, search) => {
-                    const s = search.toLowerCase();
-                    const sd = onlyDigits(search);
-                    if (value.toLowerCase().includes(s)) return 1;
-                    if (sd && value.includes(sd)) return 1;
-                    return 0;
-                  }}
-                >
-                  <CommandInput placeholder="Nome ou CPF..." />
+                <Command shouldFilter={false}>
+                  <CommandInput placeholder="Nome ou CPF..." value={patientSearch} onValueChange={setPatientSearch} />
                   <CommandList>
-                    <CommandEmpty>Nenhum paciente encontrado.</CommandEmpty>
+                    <CommandEmpty>{isSearching ? "Buscando..." : "Nenhum paciente encontrado."}</CommandEmpty>
                     <CommandGroup>
-                      <CommandItem value="__none__ sem paciente" onSelect={() => { set("patient_id", ""); setPatientPickerOpen(false); }}>
+                      <CommandItem value="__none__" onSelect={() => { set("patient_id", ""); setSelectedPatientInfo(null); setPatientPickerOpen(false); }}>
                         <Check className={cn("mr-2 h-4 w-4", !form.patient_id ? "opacity-100" : "opacity-0")} />
                         <span className="text-muted-foreground">Sem paciente</span>
                       </CommandItem>
                       {patients.map((p: any) => (
                         <CommandItem
                           key={p.id}
-                          value={`${p.full_name} ${p.cpf || ""}`}
-                          onSelect={() => { set("patient_id", p.id); setPatientPickerOpen(false); }}
+                          value={p.id}
+                          onSelect={() => { set("patient_id", p.id); setSelectedPatientInfo(p); setPatientPickerOpen(false); }}
                         >
                           <Check className={cn("mr-2 h-4 w-4", form.patient_id === p.id ? "opacity-100" : "opacity-0")} />
                           <div className="flex flex-col">
                             <span>{p.full_name}</span>
-                            {p.cpf && <span className="text-xs text-muted-foreground">{maskCPF(p.cpf)}</span>}
+                            {p.cpf && <span className="text-xs text-muted-foreground">{redactCPF(p.cpf)}</span>}
                           </div>
                         </CommandItem>
                       ))}
