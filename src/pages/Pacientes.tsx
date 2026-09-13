@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Search, Phone, Mail, Filter, UserPlus, ChevronRight, Loader2, IdCard, Shield, Stethoscope, X } from "lucide-react";
@@ -12,7 +12,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { NewPatientDialog } from "@/components/NewPatientDialog";
-import { maskCPF, maskPhone, onlyDigits } from "@/lib/masks";
+import { redactCPF, maskPhone } from "@/lib/masks";
+import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 
 const Pacientes = () => {
@@ -20,37 +21,30 @@ const Pacientes = () => {
   const { clinicId } = useAuth();
   const navigate = useNavigate();
 
-  const { data: patients = [], isLoading, isFetching } = useQuery({
-    queryKey: ["patients", clinicId],
+  // Busca sob demanda no servidor (nome ou CPF), sem baixar a base inteira.
+  const { patients: rawPatients, isLoading, isFetching } = usePatientSearch(clinicId, search, true, 50, "*");
+
+  const creatorIds = useMemo(
+    () => [...new Set(rawPatients.map((p: any) => p.created_by_user_id).filter(Boolean))] as string[],
+    [rawPatients]
+  );
+
+  const { data: creatorsMap = {} } = useQuery({
+    queryKey: ["patient-creators", creatorIds],
     queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase
-        .from("patients")
-        .select("*")
-        .eq("clinic_id", clinicId)
-        .order("full_name");
-      if (!data) return [];
-      const creatorIds = [...new Set(data.map((p) => p.created_by_user_id).filter(Boolean))];
-      let creatorsMap: Record<string, string> = {};
-      if (creatorIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("user_id, full_name")
-          .in("user_id", creatorIds);
-        if (profiles) {
-          creatorsMap = Object.fromEntries(profiles.map((p) => [p.user_id, p.full_name]));
-        }
-      }
-      return data.map((p) => ({ ...p, creator_name: creatorsMap[p.created_by_user_id ?? ""] || null }));
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("user_id, full_name")
+        .in("user_id", creatorIds);
+      return Object.fromEntries((profiles ?? []).map((p) => [p.user_id, p.full_name]));
     },
-    enabled: !!clinicId,
+    enabled: creatorIds.length > 0,
   });
 
-  const filtered = patients.filter(
-    (p: any) =>
-      p.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.cpf && onlyDigits(p.cpf).includes(onlyDigits(search)))
-  );
+  const patients = rawPatients.map((p: any) => ({
+    ...p,
+    creator_name: (creatorsMap as Record<string, string>)[p.created_by_user_id ?? ""] || null,
+  }));
 
   const InfoChip = ({ icon: Icon, children }: { icon: any; children: React.ReactNode }) => (
     <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
