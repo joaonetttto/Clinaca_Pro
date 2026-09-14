@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { checkPassword, PASSWORD_RULE_TEXT } from "@/lib/password";
+import { PasswordStrength } from "@/components/PasswordStrength";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -37,7 +39,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   }, [user?.id]);
 
   const handleChange = async () => {
-    if (newPwd.length < 6) return toast.error("Senha mínima de 6 caracteres");
+    const check = checkPassword(newPwd);
+    if (!check.valid) return toast.error(check.error!);
     if (newPwd !== confirmPwd) return toast.error("As senhas não conferem");
     setSaving(true);
     const { error } = await supabase.auth.updateUser({ password: newPwd });
@@ -85,17 +88,18 @@ export function AppLayout({ children }: AppLayoutProps) {
           <DialogHeader>
             <DialogTitle>Defina sua nova senha</DialogTitle>
             <DialogDescription>
-              Por segurança, é necessário criar uma senha pessoal para continuar.
+              Por segurança, é necessário criar uma senha pessoal para continuar. {PASSWORD_RULE_TEXT}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-2">
               <Label>Nova senha</Label>
-              <Input type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} minLength={6} />
+              <Input type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} minLength={8} />
+              <PasswordStrength value={newPwd} />
             </div>
             <div className="space-y-2">
               <Label>Confirmar senha</Label>
-              <Input type="password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} minLength={6} />
+              <Input type="password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} minLength={8} />
             </div>
           </div>
           <DialogFooter>

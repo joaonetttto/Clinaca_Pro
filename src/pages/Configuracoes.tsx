@@ -412,7 +412,8 @@ function PasswordDialog({ open, onOpenChange }: any) {
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (pwd.length < 6) return toast.error("Senha mínima de 6 caracteres");
+    const check = checkPassword(pwd);
+    if (!check.valid) return toast.error(check.error!);
     if (pwd !== confirm) return toast.error("As senhas não conferem");
     setSaving(true);
     const { error } = await supabase.auth.updateUser({ password: pwd });
@@ -428,16 +429,17 @@ function PasswordDialog({ open, onOpenChange }: any) {
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Alterar senha</DialogTitle>
-          <DialogDescription>Defina uma nova senha pessoal de acesso.</DialogDescription>
+          <DialogDescription>Defina uma nova senha pessoal de acesso. {PASSWORD_RULE_TEXT}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Nova senha</Label>
-            <Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} minLength={6} />
+            <Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} minLength={8} />
+            <PasswordStrength value={pwd} />
           </div>
           <div className="space-y-1.5">
             <Label>Confirmar nova senha</Label>
-            <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={6} />
+            <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} />
           </div>
         </div>
         <DialogFooter>
