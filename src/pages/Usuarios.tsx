@@ -27,6 +27,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
+import { checkPassword, generateTempPassword, PASSWORD_RULE_TEXT } from "@/lib/password";
+import { PasswordStrength } from "@/components/PasswordStrength";
 import type { Database } from "@/integrations/supabase/types";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -120,6 +122,11 @@ const Usuarios = () => {
       toast.error("Cadastre como Médico/Recepcionista. Promova depois se necessário.");
       return;
     }
+    const pwdCheck = checkPassword(password);
+    if (!pwdCheck.valid) {
+      toast.error(pwdCheck.error!);
+      return;
+    }
     setFormLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("register-staff", {
@@ -196,8 +203,10 @@ const Usuarios = () => {
   };
 
   const handleResetPassword = async () => {
-    if (!selected || resetPwd.length < 6) {
-      toast.error("Senha mínima de 6 caracteres");
+    if (!selected) return;
+    const pwdCheck = checkPassword(resetPwd);
+    if (!pwdCheck.valid) {
+      toast.error(pwdCheck.error!);
       return;
     }
     setResetting(true);
@@ -255,17 +264,28 @@ const Usuarios = () => {
                   <Input id="staffEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="staffPassword">Senha provisória</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="staffPassword">Senha provisória</Label>
+                    <button
+                      type="button"
+                      onClick={() => { setPassword(generateTempPassword()); setShowPassword(true); }}
+                      className="text-xs text-primary hover:underline font-medium"
+                    >
+                      Gerar senha
+                    </button>
+                  </div>
                   <div className="relative">
                     <Input
                       id="staffPassword" type={showPassword ? "text" : "password"} value={password}
-                      onChange={(e) => setPassword(e.target.value)} required minLength={6} className="pr-10"
+                      onChange={(e) => setPassword(e.target.value)} required minLength={8} className="pr-10"
+                      placeholder={PASSWORD_RULE_TEXT}
                     />
                     <button type="button" onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  <PasswordStrength value={password} />
                 </div>
                 <div className="space-y-2">
                   <Label>Função</Label>
@@ -502,12 +522,22 @@ const Usuarios = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Nova senha</Label>
+              <div className="flex items-center justify-between">
+                <Label>Nova senha</Label>
+                <button
+                  type="button"
+                  onClick={() => setResetPwd(generateTempPassword())}
+                  className="text-xs text-primary hover:underline font-medium"
+                >
+                  Gerar senha
+                </button>
+              </div>
               <Input
-                type="text" minLength={6} value={resetPwd}
+                type="text" minLength={8} value={resetPwd}
                 onChange={(e) => setResetPwd(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder={PASSWORD_RULE_TEXT}
               />
+              <PasswordStrength value={resetPwd} />
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
               <Label className="text-sm">Exigir troca no próximo acesso</Label>

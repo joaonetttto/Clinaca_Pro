@@ -135,8 +135,11 @@ serve(async (req) => {
 
     if (action === "reset_password") {
       const newPassword = body.password as string;
-      if (!newPassword || newPassword.length < 6) {
-        return json({ error: "Senha mínima de 6 caracteres" }, 400);
+      if (
+        !newPassword || newPassword.length < 8 ||
+        !/[A-Za-zÀ-ÿ]/.test(newPassword) || !/[0-9]/.test(newPassword)
+      ) {
+        return json({ error: "A senha deve ter no mínimo 8 caracteres, incluindo pelo menos uma letra e um número" }, 400);
       }
       const mustChange = body.must_change_password !== false;
       await admin.auth.admin.updateUserById(targetUserId, { password: newPassword });

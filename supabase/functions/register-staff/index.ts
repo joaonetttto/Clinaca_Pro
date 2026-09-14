@@ -70,6 +70,13 @@ serve(async (req) => {
       });
     }
 
+    if (password.length < 8 || !/[A-Za-zÀ-ÿ]/.test(password) || !/[0-9]/.test(password)) {
+      return new Response(JSON.stringify({ error: "A senha deve ter no mínimo 8 caracteres, incluindo pelo menos uma letra e um número" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (role !== "medico" && role !== "recepcionista") {
       return new Response(JSON.stringify({ error: "Função inválida" }), {
         status: 400,
