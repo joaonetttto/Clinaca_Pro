@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { maskPhone, isValidPhone, onlyDigits } from "@/lib/masks";
 import { NotificationPreferencesDialog } from "@/components/NotificationPreferencesDialog";
+import { checkPassword, PASSWORD_RULE_TEXT } from "@/lib/password";
+import { PasswordStrength } from "@/components/PasswordStrength";
 
 const SEGMENTS = ["Clínica Médica", "Odontologia", "Estética", "Fisioterapia", "Psicologia", "Veterinária", "Outro"];
 const WEEKDAYS = [
