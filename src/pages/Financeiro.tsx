@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NewFinancialRecordDialog } from "@/components/NewFinancialRecordDialog";
 import { toast } from "@/hooks/use-toast";
+import { ListPagination } from "@/components/ListPagination";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 
 const paymentMethodLabels: Record<string, string> = {
   dinheiro: "Dinheiro",
@@ -164,10 +166,10 @@ const Financeiro = () => {
           <CardContent className="p-4">
             <div className="flex flex-wrap items-center gap-3">
               <Filter className="w-4 h-4 text-muted-foreground" />
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
+              <Input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); resetPage(); }} className="w-40" />
               <span className="text-sm text-muted-foreground">até</span>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
-              <Select value={filterType} onValueChange={setFilterType}>
+              <Input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); resetPage(); }} className="w-40" />
+              <Select value={filterType} onValueChange={(v) => { setFilterType(v); resetPage(); }}>
                 <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos</SelectItem>
@@ -175,7 +177,7 @@ const Financeiro = () => {
                   <SelectItem value="despesa">Despesa</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <Select value={filterStatus} onValueChange={(v) => { setFilterStatus(v); resetPage(); }}>
                 <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos</SelectItem>
@@ -192,11 +194,13 @@ const Financeiro = () => {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-primary" />
-              Transações ({filtered.length})
+              Transações ({total})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {filtered.length === 0 ? (
+            {isLoading ? (
+              <LoadingSkeleton variant="list" rows={5} />
+            ) : filtered.length === 0 ? (
               <EmptyState
                 icon={CreditCard}
                 title="Nenhuma transação encontrada"
@@ -245,6 +249,13 @@ const Financeiro = () => {
                 ))}
               </div>
             )}
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="transações"
+            />
           </CardContent>
         </Card>
       </div>
