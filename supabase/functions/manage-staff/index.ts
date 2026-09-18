@@ -55,11 +55,17 @@ serve(async (req) => {
     const action = body.action as string;
 
     if (action === "list") {
+      const page = Math.max(1, Number(body.page ?? 1));
+      const pageSize = Math.min(100, Math.max(1, Number(body.pageSize ?? 20)));
+      const search = String(body.search ?? "").trim().toLowerCase();
+
       const { data: roles } = await admin
         .from("user_roles")
         .select("user_id, role")
         .eq("clinic_id", clinicId);
-      if (!roles?.length) return json({ staff: [] });
+      if (!roles?.length) {
+        return json({ staff: [], total: 0, counts: { total: 0, active: 0, inactive: 0, doctors: 0 } });
+      }
 
       const ids = roles.map((r) => r.user_id);
       const { data: profiles } = await admin
@@ -67,24 +73,49 @@ serve(async (req) => {
         .select("user_id, full_name, is_active, must_change_password")
         .in("user_id", ids);
 
-      const staff = await Promise.all(
-        roles.map(async (r) => {
-          const p = profiles?.find((x) => x.user_id === r.user_id);
-          const { data: au } = await admin.auth.admin.getUserById(r.user_id);
-          return {
-            user_id: r.user_id,
-            full_name: p?.full_name || "Sem nome",
-            email: au?.user?.email ?? "",
-            role: r.role,
-            is_active: p?.is_active ?? true,
-            must_change_password: p?.must_change_password ?? false,
-            last_sign_in_at: au?.user?.last_sign_in_at ?? null,
-            created_at: au?.user?.created_at ?? null,
-          };
-        }),
-      );
-      return json({ staff });
+      // Um único lookup de auth para montar e-mails/último acesso
+      const { data: authList } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const authMap = new Map((authList?.users ?? []).map((u) => [u.id, u]));
+
+      const all = roles.map((r) => {
+        const p = profiles?.find((x) => x.user_id === r.user_id);
+        const au = authMap.get(r.user_id);
+        return {
+          user_id: r.user_id,
+          full_name: p?.full_name || "Sem nome",
+          email: au?.email ?? "",
+          role: r.role,
+          is_active: p?.is_active ?? true,
+          must_change_password: p?.must_change_password ?? false,
+          last_sign_in_at: au?.last_sign_in_at ?? null,
+          created_at: au?.created_at ?? null,
+        };
+      });
+
+      const counts = {
+        total: all.length,
+        active: all.filter((s) => s.is_active).length,
+        inactive: all.filter((s) => !s.is_active).length,
+        doctors: all.filter((s) => s.role === "medico").length,
+      };
+
+      const matched = search
+        ? all.filter(
+            (s) =>
+              s.full_name.toLowerCase().includes(search) ||
+              s.email.toLowerCase().includes(search),
+          )
+        : all;
+      matched.sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR"));
+
+      const from = (page - 1) * pageSize;
+      return json({
+        staff: matched.slice(from, from + pageSize),
+        total: matched.length,
+        counts,
+      });
     }
+
 
     const targetUserId = body.userId as string;
     if (!targetUserId) return json({ error: "userId obrigatório" }, 400);
