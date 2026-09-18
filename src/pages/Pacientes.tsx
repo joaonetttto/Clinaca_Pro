@@ -68,11 +68,13 @@ const Pacientes = () => {
           <div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight">Pacientes</h1>
             <p className="text-muted-foreground text-sm mt-0.5">
-              {isLoading ? "Carregando registros..." : `${patients.length} ${patients.length === 1 ? "paciente cadastrado" : "pacientes cadastrados"}`}
-              {search && !isLoading && (
-                <span className="ml-1">· {patients.length} {patients.length === 1 ? "resultado" : "resultados"}</span>
-              )}
+              {isLoading
+                ? "Carregando registros..."
+                : search
+                ? `${total} ${total === 1 ? "resultado" : "resultados"} para "${search}"`
+                : `${total} ${total === 1 ? "paciente cadastrado" : "pacientes cadastrados"}`}
             </p>
+
           </div>
           <NewPatientDialog />
         </div>
