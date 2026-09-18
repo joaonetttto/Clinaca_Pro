@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NewFinancialRecordDialog } from "@/components/NewFinancialRecordDialog";
 import { toast } from "@/hooks/use-toast";
+import { ListPagination } from "@/components/ListPagination";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 
 const paymentMethodLabels: Record<string, string> = {
   dinheiro: "Dinheiro",
@@ -23,6 +25,8 @@ const paymentMethodLabels: Record<string, string> = {
   transferencia: "Transferência",
 };
 
+const PAGE_SIZE = 20;
+
 const Financeiro = () => {
   const { clinicId } = useAuth();
   const queryClient = useQueryClient();
@@ -31,41 +35,70 @@ const Financeiro = () => {
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().split("T")[0]);
   const [filterType, setFilterType] = useState("todos");
   const [filterStatus, setFilterStatus] = useState("todos");
+  const [page, setPage] = useState(1);
 
-  const { data: allRecords = [] } = useQuery({
-    queryKey: ["financial-records", clinicId, dateFrom, dateTo],
+  // Qualquer mudança de filtro volta para a primeira página
+  const resetPage = () => setPage(1);
+
+  const applyFilters = (q: any) => {
+    let out = q.eq("clinic_id", clinicId).gte("record_date", dateFrom).lte("record_date", dateTo);
+    if (filterType !== "todos") out = out.eq("type", filterType);
+    if (filterStatus !== "todos") out = out.eq("payment_status", filterStatus);
+    return out;
+  };
+
+  // Página atual (paginação no servidor)
+  const { data: pageData, isLoading } = useQuery({
+    queryKey: ["financial-records", clinicId, dateFrom, dateTo, filterType, filterStatus, page],
     queryFn: async () => {
-      if (!clinicId) return [];
-      const { data } = await supabase
-        .from("financial_records")
-        .select("*, patients(full_name)")
-        .eq("clinic_id", clinicId)
-        .gte("record_date", dateFrom)
-        .lte("record_date", dateTo)
-        .order("record_date", { ascending: false });
-      return data ?? [];
+      if (!clinicId) return { rows: [] as any[], total: 0 };
+      const from = (page - 1) * PAGE_SIZE;
+      const { data, count } = await applyFilters(
+        supabase.from("financial_records").select("*, patients(full_name)", { count: "exact" })
+      )
+        .order("record_date", { ascending: false })
+        .range(from, from + PAGE_SIZE - 1);
+      return { rows: (data ?? []) as any[], total: count ?? 0 };
+    },
+    enabled: !!clinicId,
+    placeholderData: (prev: any) => prev,
+  });
+
+  const filtered = pageData?.rows ?? [];
+  const total = pageData?.total ?? 0;
+
+  // Totais do período (independentes da página exibida)
+  const { data: summary = { receita: 0, despesa: 0, pendentes: 0 } } = useQuery({
+    queryKey: ["financial-summary", clinicId, dateFrom, dateTo, filterType, filterStatus],
+    queryFn: async () => {
+      if (!clinicId) return { receita: 0, despesa: 0, pendentes: 0 };
+      const { data } = await applyFilters(
+        supabase.from("financial_records").select("amount, type, payment_status")
+      );
+      const rows = data ?? [];
+      return {
+        receita: rows.filter((r: any) => r.type === "receita").reduce((s: number, r: any) => s + Number(r.amount), 0),
+        despesa: rows.filter((r: any) => r.type === "despesa").reduce((s: number, r: any) => s + Number(r.amount), 0),
+        pendentes: rows.filter((r: any) => r.payment_status === "pendente").length,
+      };
     },
     enabled: !!clinicId,
   });
 
-  const filtered = allRecords.filter((r: any) => {
-    if (filterType !== "todos" && r.type !== filterType) return false;
-    if (filterStatus !== "todos" && r.payment_status !== filterStatus) return false;
-    return true;
-  });
-
-  const receita = filtered.filter((r: any) => r.type === "receita").reduce((s: number, r: any) => s + Number(r.amount), 0);
-  const despesa = filtered.filter((r: any) => r.type === "despesa").reduce((s: number, r: any) => s + Number(r.amount), 0);
+  const receita = summary.receita;
+  const despesa = summary.despesa;
   const lucro = receita - despesa;
-  const pendingCount = filtered.filter((r: any) => r.payment_status === "pendente").length;
+  const pendingCount = summary.pendentes;
 
   const fmt = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+
 
   const togglePaymentStatus = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === "pago" ? "pendente" : "pago";
     const { error } = await supabase.from("financial_records").update({ payment_status: newStatus }).eq("id", id).eq("clinic_id", clinicId!);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
     queryClient.invalidateQueries({ queryKey: ["financial-records"] });
+    queryClient.invalidateQueries({ queryKey: ["financial-summary"] });
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });
     toast({ title: `Status atualizado para "${newStatus}"` });
   };
@@ -134,10 +167,10 @@ const Financeiro = () => {
           <CardContent className="p-4">
             <div className="flex flex-wrap items-center gap-3">
               <Filter className="w-4 h-4 text-muted-foreground" />
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
+              <Input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); resetPage(); }} className="w-40" />
               <span className="text-sm text-muted-foreground">até</span>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
-              <Select value={filterType} onValueChange={setFilterType}>
+              <Input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); resetPage(); }} className="w-40" />
+              <Select value={filterType} onValueChange={(v) => { setFilterType(v); resetPage(); }}>
                 <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos</SelectItem>
@@ -145,7 +178,7 @@ const Financeiro = () => {
                   <SelectItem value="despesa">Despesa</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <Select value={filterStatus} onValueChange={(v) => { setFilterStatus(v); resetPage(); }}>
                 <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos</SelectItem>
@@ -162,11 +195,13 @@ const Financeiro = () => {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-primary" />
-              Transações ({filtered.length})
+              Transações ({total})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {filtered.length === 0 ? (
+            {isLoading ? (
+              <LoadingSkeleton variant="list" rows={5} />
+            ) : filtered.length === 0 ? (
               <EmptyState
                 icon={CreditCard}
                 title="Nenhuma transação encontrada"
@@ -215,6 +250,13 @@ const Financeiro = () => {
                 ))}
               </div>
             )}
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="transações"
+            />
           </CardContent>
         </Card>
       </div>

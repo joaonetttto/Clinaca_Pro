@@ -63,12 +63,19 @@ const roleBadgeVariant: Record<AppRole, "default" | "secondary" | "outline"> = {
   super_admin: "default",
 };
 
+const PAGE_SIZE = 20;
+
 const Usuarios = () => {
   const { user: currentUser } = useAuth();
   const { guard, canCreate } = useSubscriptionGuard();
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState({ total: 0, active: 0, inactive: 0, doctors: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
 
   // create dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -96,17 +103,26 @@ const Usuarios = () => {
   const fetchStaff = async () => {
     setLoading(true);
     const { data, error } = await supabase.functions.invoke("manage-staff", {
-      body: { action: "list" },
+      body: { action: "list", page, pageSize: PAGE_SIZE, search: debouncedSearch },
     });
     if (error) {
       toast.error("Erro ao carregar equipe");
     } else {
       setStaff((data?.staff ?? []) as StaffMember[]);
+      setTotal(data?.total ?? 0);
+      if (data?.counts) setCounts(data.counts);
     }
     setLoading(false);
   };
 
-  useEffect(() => { fetchStaff(); }, []);
+  // debounce da busca (paginação no servidor)
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(search.trim()); setPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => { fetchStaff(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [page, debouncedSearch]);
+
 
   useEffect(() => {
     if (selected) {

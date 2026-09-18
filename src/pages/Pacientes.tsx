@@ -15,14 +15,23 @@ import { NewPatientDialog } from "@/components/NewPatientDialog";
 import { redactCPF, maskPhone } from "@/lib/masks";
 import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { ListPagination } from "@/components/ListPagination";
+
+const PAGE_SIZE = 20;
 
 const Pacientes = () => {
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const { clinicId } = useAuth();
   const navigate = useNavigate();
 
-  // Busca sob demanda no servidor (nome ou CPF), sem baixar a base inteira.
-  const { patients: rawPatients, isLoading, isFetching } = usePatientSearch(clinicId, search, true, 50, "*");
+  // Busca sob demanda no servidor (nome ou CPF), paginada — sem baixar a base inteira.
+  const { patients: rawPatients, total, isLoading, isFetching } = usePatientSearch(
+    clinicId, search, true, PAGE_SIZE, "*", page
+  );
+
+  const onSearchChange = (v: string) => { setSearch(v); setPage(1); };
+
 
   const creatorIds = useMemo(
     () => [...new Set(rawPatients.map((p: any) => p.created_by_user_id).filter(Boolean))] as string[],
@@ -60,11 +69,13 @@ const Pacientes = () => {
           <div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight">Pacientes</h1>
             <p className="text-muted-foreground text-sm mt-0.5">
-              {isLoading ? "Carregando registros..." : `${patients.length} ${patients.length === 1 ? "paciente cadastrado" : "pacientes cadastrados"}`}
-              {search && !isLoading && (
-                <span className="ml-1">· {patients.length} {patients.length === 1 ? "resultado" : "resultados"}</span>
-              )}
+              {isLoading
+                ? "Carregando registros..."
+                : search
+                ? `${total} ${total === 1 ? "resultado" : "resultados"} para "${search}"`
+                : `${total} ${total === 1 ? "paciente cadastrado" : "pacientes cadastrados"}`}
             </p>
+
           </div>
           <NewPatientDialog />
         </div>
@@ -79,13 +90,13 @@ const Pacientes = () => {
             <Input
               placeholder="Buscar por nome ou CPF..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => onSearchChange(e.target.value)}
               className="pl-9 pr-9 h-10 transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
             />
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => onSearchChange("")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                 aria-label="Limpar busca"
               >
@@ -112,7 +123,7 @@ const Pacientes = () => {
                     : "Comece adicionando o primeiro paciente da sua clínica para iniciar atendimentos."
                 }
                 actionLabel={search ? "Limpar busca" : undefined}
-                onAction={search ? () => setSearch("") : undefined}
+                onAction={search ? () => onSearchChange("") : undefined}
               />
             </CardContent>
           </Card>
@@ -170,6 +181,13 @@ const Pacientes = () => {
                 </Card>
               </motion.div>
             ))}
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="pacientes"
+            />
           </motion.div>
         )}
       </div>
