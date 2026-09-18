@@ -15,6 +15,7 @@ import { NewPatientDialog } from "@/components/NewPatientDialog";
 import { redactCPF, maskPhone } from "@/lib/masks";
 import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { ListPagination } from "@/components/ListPagination";
 
 const PAGE_SIZE = 20;
 
@@ -89,13 +90,13 @@ const Pacientes = () => {
             <Input
               placeholder="Buscar por nome ou CPF..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => onSearchChange(e.target.value)}
               className="pl-9 pr-9 h-10 transition-shadow focus-visible:ring-2 focus-visible:ring-primary/40"
             />
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => onSearchChange("")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                 aria-label="Limpar busca"
               >
@@ -122,7 +123,7 @@ const Pacientes = () => {
                     : "Comece adicionando o primeiro paciente da sua clínica para iniciar atendimentos."
                 }
                 actionLabel={search ? "Limpar busca" : undefined}
-                onAction={search ? () => setSearch("") : undefined}
+                onAction={search ? () => onSearchChange("") : undefined}
               />
             </CardContent>
           </Card>
@@ -180,6 +181,13 @@ const Pacientes = () => {
                 </Card>
               </motion.div>
             ))}
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="pacientes"
+            />
           </motion.div>
         )}
       </div>
