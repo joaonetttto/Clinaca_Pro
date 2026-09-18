@@ -20,6 +20,7 @@ export interface PatientSearchResult {
 
 /**
  * Busca pacientes sob demanda no servidor (nome ou CPF), sem baixar a base inteira.
+ * Suporta paginação no servidor via `page` (1-indexado).
  */
 export function usePatientSearch(
   clinicId: string | null,
@@ -27,29 +28,38 @@ export function usePatientSearch(
   enabled = true,
   limit = 20,
   selectFields = "id, full_name, cpf",
+  page = 1,
 ) {
   const debounced = useDebounced(term.trim(), 300);
 
   const query = useQuery({
-    queryKey: ["patient-search", clinicId, debounced, limit, selectFields],
-    queryFn: async (): Promise<any[]> => {
-      if (!clinicId) return [];
+    queryKey: ["patient-search", clinicId, debounced, limit, selectFields, page],
+    queryFn: async (): Promise<{ rows: any[]; total: number }> => {
+      if (!clinicId) return { rows: [], total: 0 };
+      const from = (page - 1) * limit;
       let q = supabase
         .from("patients")
-        .select(selectFields)
+        .select(selectFields, { count: "exact" })
         .eq("clinic_id", clinicId)
         .order("full_name")
-        .limit(limit);
+        .range(from, from + limit - 1);
 
       if (debounced) {
         const digits = onlyDigits(debounced);
         q = digits.length >= 3 ? q.ilike("cpf", `%${digits}%`) : q.ilike("full_name", `%${debounced}%`);
       }
-      const { data } = await q;
-      return (data ?? []) as any[];
+      const { data, count } = await q;
+      return { rows: (data ?? []) as any[], total: count ?? 0 };
     },
     enabled: enabled && !!clinicId,
+    placeholderData: (prev) => prev,
   });
 
-  return { ...query, patients: query.data ?? [], isSearching: query.isFetching && !!debounced };
+  return {
+    ...query,
+    patients: query.data?.rows ?? [],
+    total: query.data?.total ?? 0,
+    isSearching: query.isFetching && !!debounced,
+  };
 }
+
