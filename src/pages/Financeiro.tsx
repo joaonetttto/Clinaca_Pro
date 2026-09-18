@@ -98,6 +98,7 @@ const Financeiro = () => {
     const { error } = await supabase.from("financial_records").update({ payment_status: newStatus }).eq("id", id).eq("clinic_id", clinicId!);
     if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
     queryClient.invalidateQueries({ queryKey: ["financial-records"] });
+    queryClient.invalidateQueries({ queryKey: ["financial-summary"] });
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });
     toast({ title: `Status atualizado para "${newStatus}"` });
   };
