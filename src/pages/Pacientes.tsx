@@ -16,13 +16,21 @@ import { redactCPF, maskPhone } from "@/lib/masks";
 import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 
+const PAGE_SIZE = 20;
+
 const Pacientes = () => {
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const { clinicId } = useAuth();
   const navigate = useNavigate();
 
-  // Busca sob demanda no servidor (nome ou CPF), sem baixar a base inteira.
-  const { patients: rawPatients, isLoading, isFetching } = usePatientSearch(clinicId, search, true, 50, "*");
+  // Busca sob demanda no servidor (nome ou CPF), paginada — sem baixar a base inteira.
+  const { patients: rawPatients, total, isLoading, isFetching } = usePatientSearch(
+    clinicId, search, true, PAGE_SIZE, "*", page
+  );
+
+  const onSearchChange = (v: string) => { setSearch(v); setPage(1); };
+
 
   const creatorIds = useMemo(
     () => [...new Set(rawPatients.map((p: any) => p.created_by_user_id).filter(Boolean))] as string[],
