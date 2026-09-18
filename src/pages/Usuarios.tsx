@@ -63,12 +63,19 @@ const roleBadgeVariant: Record<AppRole, "default" | "secondary" | "outline"> = {
   super_admin: "default",
 };
 
+const PAGE_SIZE = 20;
+
 const Usuarios = () => {
   const { user: currentUser } = useAuth();
   const { guard, canCreate } = useSubscriptionGuard();
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState({ total: 0, active: 0, inactive: 0, doctors: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
 
   // create dialog
   const [createOpen, setCreateOpen] = useState(false);
