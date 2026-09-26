@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Clock, UserPlus, Stethoscope, AlertTriangle, Filter, CalendarPlus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, UserPlus, Stethoscope, AlertTriangle, Filter, CalendarPlus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NewAppointmentDialog } from "@/components/NewAppointmentDialog";
 import { AppointmentDetailsDialog } from "@/components/AppointmentDetailsDialog";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { ListPagination } from "@/components/ListPagination";
+import { Input } from "@/components/ui/input";
+import { useDebounced } from "@/hooks/usePatientSearch";
+
+const LIST_PAGE_SIZE = 20;
 
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -65,7 +70,7 @@ function timeToMinutes(time: string): number {
 
 const Agenda = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
+  const [view, setView] = useState<"dia" | "semana" | "mes" | "lista">("dia");
   const [filterDoctor, setFilterDoctor] = useState("todos");
   const [selectedApt, setSelectedApt] = useState<any | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -278,7 +283,7 @@ const Agenda = () => {
           </div>
           <div className="flex items-center gap-3">
             <div className="flex bg-muted rounded-lg p-0.5">
-              {(["dia", "semana", "mes"] as const).map((v) => (
+              {(["dia", "semana", "mes", "lista"] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
@@ -286,7 +291,7 @@ const Agenda = () => {
                     view === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
                   }`}
                 >
-                  {v === "dia" ? "Dia" : v === "semana" ? "Semana" : "Mês"}
+                  {v === "dia" ? "Dia" : v === "semana" ? "Semana" : v === "mes" ? "Mês" : "Lista"}
                 </button>
               ))}
             </div>
@@ -296,9 +301,9 @@ const Agenda = () => {
 
         {/* Navigation bar */}
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={goPrev}><ChevronLeft className="w-4 h-4" /></Button>
+          {view !== "lista" && <><Button variant="outline" size="sm" onClick={goPrev}><ChevronLeft className="w-4 h-4" /></Button>
           <Button variant="outline" size="sm" onClick={goToday}>Hoje</Button>
-          <Button variant="outline" size="sm" onClick={goNext}><ChevronRight className="w-4 h-4" /></Button>
+          <Button variant="outline" size="sm" onClick={goNext}><ChevronRight className="w-4 h-4" /></Button></>}
           {doctors.length > 0 && (
             <div className="flex items-center gap-2 ml-2">
               <Filter className="w-4 h-4 text-muted-foreground" />
@@ -316,7 +321,7 @@ const Agenda = () => {
         </div>
 
         {/* Conflict Warning */}
-        {conflicts.size > 0 && (
+        {view !== "lista" && conflicts.size > 0 && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-sm text-warning">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span><strong>{conflicts.size / 2} conflito(s)</strong> de horário detectado(s) no período visualizado.</span>
