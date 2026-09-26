@@ -133,6 +133,47 @@ const Agenda = () => {
     enabled: !!clinicId,
   });
 
+  // Visão em lista: paginação no servidor com busca por paciente, status e profissional
+  const [listSearch, setListSearch] = useState("");
+  const [listStatus, setListStatus] = useState("todos");
+  const [listPage, setListPage] = useState(1);
+  const debouncedListSearch = useDebounced(listSearch.trim(), 300);
+
+  const { data: listData, isLoading: listLoading } = useQuery({
+    queryKey: ["agenda-list", clinicId, debouncedListSearch, listStatus, filterDoctor, listPage],
+    queryFn: async () => {
+      if (!clinicId) return { rows: [], total: 0 };
+      const from = (listPage - 1) * LIST_PAGE_SIZE;
+      const patientsSel = debouncedListSearch ? "patients!inner(full_name)" : "patients(full_name)";
+      let q = supabase
+        .from("appointments")
+        .select(`*, ${patientsSel}, services(name, price, duration_minutes)`, { count: "exact" })
+        .eq("clinic_id", clinicId)
+        .order("appointment_date", { ascending: false })
+        .order("appointment_time", { ascending: false })
+        .range(from, from + LIST_PAGE_SIZE - 1);
+      if (debouncedListSearch) q = q.ilike("patients.full_name", `%${debouncedListSearch}%`);
+      if (listStatus !== "todos") q = q.eq("status", listStatus as any);
+      if (filterDoctor !== "todos") q = q.eq("doctor_id", filterDoctor);
+      const { data, count } = await q;
+      const rows = (data ?? []) as any[];
+      const ids = [...new Set(rows.flatMap((a) => [a.doctor_id, a.created_by_user_id]).filter(Boolean))];
+      let map: Record<string, string> = {};
+      if (ids.length) {
+        const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+        map = Object.fromEntries((profiles ?? []).map((p) => [p.user_id, p.full_name]));
+      }
+      return {
+        rows: rows.map((a) => ({ ...a, doctor_name: map[a.doctor_id ?? ""] || null, creator_name: map[a.created_by_user_id ?? ""] || null })),
+        total: count ?? 0,
+      };
+    },
+    enabled: !!clinicId && view === "lista",
+    placeholderData: (prev) => prev,
+  });
+  const listRows = listData?.rows ?? [];
+  const listTotal = listData?.total ?? 0;
+
   const filteredAppointments = useMemo(() => {
     if (filterDoctor === "todos") return appointments;
     return appointments.filter((a: any) => a.doctor_id === filterDoctor);
@@ -485,6 +526,74 @@ const Agenda = () => {
             </CardContent>
           </Card>
         )}
+
+        {/* LISTA (paginada no servidor) */}
+        {view === "lista" && (
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Buscar por nome do paciente..."
+                    value={listSearch}
+                    onChange={(e) => { setListSearch(e.target.value); setListPage(1); }}
+                    className="pl-9"
+                  />
+                </div>
+                <Select value={listStatus} onValueChange={(v) => { setListStatus(v); setListPage(1); }}>
+                  <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os status</SelectItem>
+                    {Object.entries(statusLabel).map(([k, l]) => (
+                      <SelectItem key={k} value={k}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {listLoading ? (
+                <LoadingSkeleton variant="list" rows={5} />
+              ) : listRows.length === 0 ? (
+                <EmptyState
+                  icon={CalendarPlus}
+                  title="Nenhum agendamento encontrado"
+                  description={debouncedListSearch ? `Sem resultados para "${debouncedListSearch}".` : "Não há agendamentos com os filtros atuais."}
+                />
+              ) : (
+                <div className="divide-y rounded-md border">
+                  {listRows.map((apt: any) => (
+                    <button
+                      key={apt.id}
+                      type="button"
+                      onClick={() => { setSelectedApt(apt); setDetailsOpen(true); }}
+                      className={`w-full text-left flex items-center gap-4 p-3 hover:bg-muted/50 transition-colors border-l-4 ${statusBorder[apt.status] ?? ""}`}
+                    >
+                      <div className="w-24 flex-shrink-0">
+                        <p className="text-sm font-medium">{new Date(apt.appointment_date + "T00:00:00").toLocaleDateString("pt-BR")}</p>
+                        <p className="text-xs text-muted-foreground">{apt.appointment_time?.slice(0, 5)}</p>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold truncate">{apt.patients?.full_name ?? "—"}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {apt.services?.name ?? "Sem serviço"}{apt.doctor_name ? ` · ${apt.doctor_name}` : ""}
+                        </p>
+                      </div>
+                      <Badge variant="outline" className={statusColors[apt.status]}>{statusLabel[apt.status] ?? apt.status}</Badge>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <ListPagination
+                page={listPage}
+                pageSize={LIST_PAGE_SIZE}
+                total={listTotal}
+                onPageChange={setListPage}
+                itemLabel="agendamentos"
+              />
+            </CardContent>
+          </Card>
+        )}
+
 
         <AppointmentDetailsDialog
           appointment={selectedApt}
