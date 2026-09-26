@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { useSubscriptionGuard } from "@/hooks/useSubscriptionGuard";
 import { checkPassword, generateTempPassword, PASSWORD_RULE_TEXT } from "@/lib/password";
 import { PasswordStrength } from "@/components/PasswordStrength";
+import { ListPagination } from "@/components/ListPagination";
 import type { Database } from "@/integrations/supabase/types";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -244,17 +245,12 @@ const Usuarios = () => {
     setResetting(false);
   };
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return staff;
-    return staff.filter(
-      (s) => s.full_name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q),
-    );
-  }, [staff, search]);
+  // Lista já vem filtrada e paginada do servidor
+  const filtered = staff;
 
-  const activeCount = staff.filter((s) => s.is_active).length;
-  const inactiveCount = staff.length - activeCount;
-  const doctorsCount = staff.filter((s) => s.role === "medico").length;
+  const activeCount = counts.active;
+  const inactiveCount = counts.inactive;
+  const doctorsCount = counts.doctors;
 
   return (
     <AppLayout>
@@ -333,7 +329,7 @@ const Usuarios = () => {
           <Card>
             <CardContent className="p-5 flex items-center gap-4">
               <div className="p-3 rounded-xl bg-primary/10"><Users className="w-5 h-5 text-primary" /></div>
-              <div><p className="text-2xl font-bold">{staff.length}</p>
+              <div><p className="text-2xl font-bold">{counts.total}</p>
                 <p className="text-sm text-muted-foreground">Total</p></div>
             </CardContent>
           </Card>
@@ -450,6 +446,14 @@ const Usuarios = () => {
                 </TableBody>
               </Table>
             )}
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="usuários"
+              className="px-4 pb-4"
+            />
           </CardContent>
         </Card>
       </div>
