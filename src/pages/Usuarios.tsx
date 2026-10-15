@@ -101,11 +101,15 @@ const Usuarios = () => {
   const [resetMustChange, setResetMustChange] = useState(true);
   const [resetting, setResetting] = useState(false);
 
+  const reqIdRef = useRef(0);
   const fetchStaff = async () => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     const { data, error } = await supabase.functions.invoke("manage-staff", {
       body: { action: "list", page, pageSize: PAGE_SIZE, search: debouncedSearch },
     });
+    // Ignora respostas antigas que chegam depois de uma busca/página mais recente
+    if (reqId !== reqIdRef.current) return;
     if (error) {
       toast.error("Erro ao carregar equipe");
     } else {
