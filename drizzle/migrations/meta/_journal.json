@@ -8,6 +8,13 @@
       "when": 1792883135250,
       "tag": "0000_lock_profile_protected_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792883177295,
+      "tag": "0001_clear_must_change_on_password_update",
+      "breakpoints": true
     }
   ]
 }

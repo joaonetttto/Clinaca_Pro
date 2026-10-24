@@ -47,7 +47,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     if (error) {
       toast.error(error.message);
     } else {
-      await (supabase.rpc as any)("complete_password_change");
+      // must_change_password is cleared server-side when the password changes
       toast.success("Senha alterada com sucesso");
       setMustChange(false);
       setNewPwd(""); setConfirmPwd("");
