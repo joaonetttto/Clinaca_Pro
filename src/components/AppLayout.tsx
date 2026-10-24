@@ -47,7 +47,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     if (error) {
       toast.error(error.message);
     } else {
-      await supabase.from("profiles").update({ must_change_password: false }).eq("user_id", user!.id);
+      await (supabase.rpc as any)("complete_password_change");
       toast.success("Senha alterada com sucesso");
       setMustChange(false);
       setNewPwd(""); setConfirmPwd("");
