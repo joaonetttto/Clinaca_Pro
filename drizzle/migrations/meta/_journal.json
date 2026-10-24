@@ -15,6 +15,13 @@
       "when": 1792883177295,
       "tag": "0001_clear_must_change_on_password_update",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792883332762,
+      "tag": "0002_restrict_notifications_and_sub_payments",
+      "breakpoints": true
     }
   ]
 }
