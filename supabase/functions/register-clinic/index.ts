@@ -106,7 +106,7 @@ serve(async (req) => {
     trialEnd.setDate(today.getDate() + 7);
     await supabaseAdmin.from("subscriptions").insert({
       clinic_id: clinic.id,
-      plan: "ClinicPro",
+      plan: "ClinicaPro",
       status: "trial",
       start_date: today.toISOString().split("T")[0],
       end_date: trialEnd.toISOString().split("T")[0],
