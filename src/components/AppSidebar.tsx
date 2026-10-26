@@ -84,7 +84,7 @@ export function AppSidebar() {
         )}
         {!collapsed && (
           <div className="overflow-hidden">
-            <h1 className="text-lg font-bold text-sidebar-primary tracking-tight">ClinicPro</h1>
+            <h1 className="text-lg font-bold text-sidebar-primary tracking-tight">ClinicaPro</h1>
             <p className="text-[10px] text-sidebar-foreground/60 -mt-0.5 truncate">{clinicName || "Gestão de Clínicas"}</p>
           </div>
         )}

@@ -108,7 +108,7 @@ const Login = () => {
             <div className="w-20 h-20 rounded-2xl bg-primary-foreground/10 backdrop-blur flex items-center justify-center mx-auto mb-8">
               <Stethoscope className="w-10 h-10 text-primary-foreground" />
             </div>
-            <h1 className="text-4xl font-bold text-primary-foreground mb-4">ClinicPro</h1>
+            <h1 className="text-4xl font-bold text-primary-foreground mb-4">ClinicaPro</h1>
             <p className="text-lg text-primary-foreground/80 max-w-md mx-auto leading-relaxed">
               Gestão completa para sua clínica. Organização, controle e eficiência em um só lugar.
             </p>
@@ -125,7 +125,7 @@ const Login = () => {
             <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
               <Stethoscope className="w-5 h-5 text-primary-foreground" />
             </div>
-            <h1 className="text-2xl font-bold text-foreground">ClinicPro</h1>
+            <h1 className="text-2xl font-bold text-foreground">ClinicaPro</h1>
           </div>
 
           <AnimatePresence mode="wait">
@@ -173,7 +173,7 @@ const Login = () => {
                 </button>
                 <div className="mb-6">
                   <h2 className="text-2xl font-bold text-foreground">Cadastrar Clínica</h2>
-                  <p className="text-muted-foreground mt-1">Crie sua conta e comece a usar o ClinicPro.</p>
+                  <p className="text-muted-foreground mt-1">Crie sua conta e comece a usar o ClinicaPro.</p>
                 </div>
 
                 <form onSubmit={handleClinicSignup} className="space-y-4">
