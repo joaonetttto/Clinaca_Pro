@@ -64,7 +64,7 @@ export default function MinhaAssinatura() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Minha Assinatura</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Gerencie o plano e o status da sua clínica no ClinicPro.
+            Gerencie o plano e o status da sua clínica no ClinicaPro.
           </p>
         </div>
 

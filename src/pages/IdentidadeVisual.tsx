@@ -294,7 +294,7 @@ export default function IdentidadeVisual() {
                         </div>
                       )}
                       <span className="text-white text-xs font-bold truncate">
-                        {clinicName || "ClinicPro"}
+                        {clinicName || "ClinicaPro"}
                       </span>
                     </div>
                     <div className="flex-1 py-2 px-2 space-y-0.5">

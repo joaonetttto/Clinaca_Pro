@@ -220,7 +220,7 @@ export default function AdminSaaS() {
       <div className="p-6 space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Admin SaaS</h1>
-          <p className="text-muted-foreground">Gestão da plataforma ClinicPro e suas clínicas assinantes</p>
+          <p className="text-muted-foreground">Gestão da plataforma ClinicaPro e suas clínicas assinantes</p>
         </div>
 
         {/* Alerts */}
