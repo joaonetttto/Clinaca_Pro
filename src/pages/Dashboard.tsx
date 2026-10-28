@@ -15,6 +15,7 @@ import {
   PieChart, Pie, Cell, Legend,
 } from "recharts";
 import { CurrencyTooltip, PercentTooltip, gridProps, axisProps, fmtCompactBRL } from "@/components/charts/chart-theme";
+import { RevenueByDoctorChart } from "@/components/charts/RevenueByDoctorChart";
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.35 } } };
@@ -121,16 +122,18 @@ const Dashboard = () => {
       const { data: appointments } = await supabase.from("appointments").select("doctor_id, services(price)").eq("clinic_id", clinicId).eq("status", "concluido");
       if (!appointments || appointments.length === 0) return [];
       const doctorRevenue: Record<string, number> = {};
+      const doctorCount: Record<string, number> = {};
       appointments.forEach((a: any) => {
         if (a.doctor_id && a.services?.price) {
           doctorRevenue[a.doctor_id] = (doctorRevenue[a.doctor_id] || 0) + Number(a.services.price);
+          doctorCount[a.doctor_id] = (doctorCount[a.doctor_id] || 0) + 1;
         }
       });
       const ids = Object.keys(doctorRevenue);
       if (ids.length === 0) return [];
       const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
       const nameMap = Object.fromEntries((profiles ?? []).map(p => [p.user_id, p.full_name]));
-      return ids.map((id, i) => ({ name: nameMap[id] || "—", value: doctorRevenue[id], color: COLORS[i % COLORS.length] }));
+      return ids.map((id, i) => ({ name: nameMap[id] || "—", value: doctorRevenue[id], count: doctorCount[id] || 0, color: COLORS[i % COLORS.length] }));
     },
     enabled: !!clinicId && role === "admin",
   });
@@ -460,19 +463,11 @@ const Dashboard = () => {
                     Receita por Profissional
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-col items-center pt-2">
+                <CardContent className="pt-2">
                   {revenueByDoctor.length === 0 ? (
-                    <EmptyState icon={PieIcon} title="Sem receita por profissional" description="Conclua atendimentos com valor para ver a distribuição aqui." compact />
+                    <EmptyState icon={BarChart3} title="Sem receita por profissional" description="Conclua atendimentos com valor para ver a distribuição aqui." compact />
                   ) : (
-                    <ResponsiveContainer width="100%" height={240}>
-                      <PieChart>
-                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} animationDuration={700}>
-                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} stroke="hsl(var(--card))" strokeWidth={2} />))}
-                        </Pie>
-                        <Tooltip content={<CurrencyTooltip />} />
-                        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
-                      </PieChart>
-                    </ResponsiveContainer>
+                    <RevenueByDoctorChart data={revenueByDoctor as any} />
                   )}
                 </CardContent>
               </Card>
