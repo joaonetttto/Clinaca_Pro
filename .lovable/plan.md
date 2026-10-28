@@ -1,23 +1,48 @@
-# Teste de permissões por perfil (somente análise)
+# Médico responsável nas entradas do Financeiro
 
-Nenhum código ou dado será alterado, com uma exceção: o passo 3 cria registros de teste.
+## O que muda para o usuário
+- Ao lançar uma **Receita**, aparece o campo opcional "Médico responsável", com os médicos ativos da clínica. Em **Despesa** o campo some (e o valor é limpo).
+- Na lista de transações, receitas com médico mostram "· Dr(a). Nome" na linha secundária.
+- Cada receita ganha um pequeno botão de editar o médico (trocar ou remover), sem mexer em outros campos.
+- Relatórios: o gráfico/tabela de receita por profissional e o filtro por profissional passam a usar o médico do lançamento quando houver; se não houver, continuam usando o médico do agendamento (como hoje). Exportações PDF/Excel herdam isso automaticamente. Nenhuma outra tela muda.
+- Permissões continuam iguais: só o admin da clínica vê e edita o Financeiro.
 
-## Contas (clínica "cinica neto")
-- Admin: daniel.carvalho@example.com
-- Médico e recepcionista: um funcionário ativo de cada função, escolhido no banco.
-- O login será feito por sessão gerada, sem trocar a senha de ninguém. Assim, a troca obrigatória de senha continua ligada.
+## Mudança no banco (precisa da sua aprovação)
+Somente adições, nenhum registro criado, alterado ou apagado:
 
-## Passos por perfil
-1. **Menu:** registrar os itens que aparecem na barra lateral (com captura de tela).
-2. **Acesso por endereço direto:** abrir cada tela pelo endereço digitado (Financeiro, Usuários, Log de Auditoria, Relatórios, Prontuário, Configurações, Identidade Visual, Minha Assinatura, Admin SaaS) e anotar se ela abre, redireciona ou fica vazia.
-3. **Ações permitidas:**
-   - Recepcionista: criar paciente e agendamento.
-   - Médico: abrir e criar prontuário.
-   - Admin: abrir Usuários e Financeiro.
-   - Os registros de teste ficam marcados como "TESTE PERMISSAO" e são listados no final para você decidir se apaga.
-4. **Banco de dados:** ler as regras de acesso de cada tabela. Depois, com a sessão de cada perfil, consultar diretamente as tabelas sensíveis (financeiro, prontuário, registros de auditoria, funções de usuário, assinaturas). Isso mostra se os dados vazam mesmo quando a tela está escondida.
+```sql
+ALTER TABLE public.financial_records ADD COLUMN doctor_id uuid NULL;
+CREATE INDEX financial_records_doctor_id_idx ON public.financial_records(doctor_id);
 
-## Entrega
-- Tabela perfil x tela/ação com o resultado real: Permitido, Bloqueado ou Brecha.
-- Lista de divergências classificadas por gravidade (Crítica, Alta, Média, Baixa), cada uma com a evidência.
-- Nenhuma correção nesta etapa.
+-- Validação no servidor: médico precisa ser da mesma clínica e só em receitas
+CREATE FUNCTION public.validate_financial_doctor() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NEW.doctor_id IS NULL THEN RETURN NEW; END IF;
+  IF NEW.type <> 'receita' THEN
+    RAISE EXCEPTION 'Médico responsável só pode ser informado em receitas';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = NEW.doctor_id AND clinic_id = NEW.clinic_id AND role = 'medico'
+  ) THEN
+    RAISE EXCEPTION 'Médico responsável não pertence a esta clínica';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.validate_financial_doctor() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER trg_validate_financial_doctor
+BEFORE INSERT OR UPDATE OF doctor_id, type, clinic_id ON public.financial_records
+FOR EACH ROW EXECUTE FUNCTION public.validate_financial_doctor();
+```
+
+- Registros antigos ficam com o campo vazio; nada é recalculado.
+- As regras de acesso atuais (só admin da própria clínica) não mudam. O identificador do médico segue o mesmo padrão já usado na Agenda (id do usuário).
+
+## Arquivos
+- `src/components/NewFinancialRecordDialog.tsx` — select de médicos (só em receita), grava `doctor_id` em todas as parcelas.
+- `src/pages/Financeiro.tsx` — nome do médico na linha secundária + diálogo pequeno para editar o médico.
+- `src/pages/Relatorios.tsx` — atribuição por profissional prioriza o médico do lançamento.
+
+## Teste
+Logado como admin, sem criar registros: abrir o formulário e conferir que o campo aparece só em Receita; verificar lista e Relatórios sem erros. A validação do servidor é conferida por leitura da regra (testar gravação exigiria criar registro).
