@@ -240,6 +240,7 @@ export type Database = {
           clinic_id: string
           created_at: string
           description: string | null
+          doctor_id: string | null
           id: string
           installment_number: number | null
           installments: number | null
@@ -255,6 +256,7 @@ export type Database = {
           clinic_id: string
           created_at?: string
           description?: string | null
+          doctor_id?: string | null
           id?: string
           installment_number?: number | null
           installments?: number | null
@@ -270,6 +272,7 @@ export type Database = {
           clinic_id?: string
           created_at?: string
           description?: string | null
+          doctor_id?: string | null
           id?: string
           installment_number?: number | null
           installments?: number | null

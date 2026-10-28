@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { DollarSign, TrendingUp, TrendingDown, CreditCard, ArrowUpRight, Filter, AlertTriangle } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, CreditCard, ArrowUpRight, Filter, AlertTriangle, Stethoscope } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { useClinicDoctors } from "@/hooks/useClinicDoctors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +42,25 @@ const Financeiro = () => {
 
   // Qualquer mudança de filtro volta para a primeira página
   const resetPage = () => setPage(1);
+
+  const { data: doctors = [] } = useClinicDoctors(clinicId);
+  const doctorName = (id?: string | null) => (id ? doctors.find((d) => d.user_id === id)?.full_name : undefined);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [editDoctor, setEditDoctor] = useState("__none__");
+  const [savingDoctor, setSavingDoctor] = useState(false);
+
+  const saveDoctor = async () => {
+    if (!editing) return;
+    setSavingDoctor(true);
+    const { error } = await supabase.from("financial_records")
+      .update({ doctor_id: editDoctor === "__none__" ? null : editDoctor })
+      .eq("id", editing.id).eq("clinic_id", clinicId!);
+    setSavingDoctor(false);
+    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
+    queryClient.invalidateQueries({ queryKey: ["financial-records"] });
+    toast({ title: "Médico responsável atualizado" });
+    setEditing(null);
+  };
 
   const applyFilters = (q: any) => {
     let out = q.eq("clinic_id", clinicId).gte("record_date", dateFrom).lte("record_date", dateTo);
@@ -228,6 +250,7 @@ const Financeiro = () => {
                           {new Date(t.record_date).toLocaleDateString("pt-BR")}
                           {t.payment_method && ` · ${paymentMethodLabels[t.payment_method] || t.payment_method}`}
                           {t.description && t.patients?.full_name && ` · ${t.description}`}
+                          {t.type === "receita" && doctorName(t.doctor_id) && ` · ${doctorName(t.doctor_id)}`}
                         </p>
                       </div>
                     </div>
@@ -237,6 +260,18 @@ const Financeiro = () => {
                           {t.type === "despesa" ? "- " : ""}{fmt(Number(t.amount))}
                         </p>
                       </div>
+                      {t.type === "receita" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          aria-label="Editar médico responsável"
+                          title="Médico responsável"
+                          onClick={() => { setEditing(t); setEditDoctor(t.doctor_id || "__none__"); }}
+                        >
+                          <Stethoscope className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                       <Button
                         variant={t.payment_status === "pago" ? "default" : "secondary"}
                         size="sm"
@@ -260,6 +295,25 @@ const Financeiro = () => {
           </CardContent>
         </Card>
       </div>
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Médico responsável</DialogTitle></DialogHeader>
+          <div className="space-y-2">
+            <Label>Profissional</Label>
+            <Select value={editDoctor} onValueChange={setEditDoctor}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">Nenhum</SelectItem>
+                {doctors.map((d) => <SelectItem key={d.user_id} value={d.user_id}>{d.full_name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>Cancelar</Button>
+            <Button onClick={saveDoctor} disabled={savingDoctor}>{savingDoctor ? "Salvando..." : "Salvar"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 };

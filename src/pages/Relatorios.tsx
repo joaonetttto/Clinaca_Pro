@@ -83,7 +83,7 @@ const Relatorios = () => {
       const { data: appts = [] } = await apQuery;
 
       const apptIds = (appts ?? []).map(a => a.id);
-      let finQuery = supabase.from("financial_records").select("amount, type, record_date, appointment_id, payment_status")
+      let finQuery = supabase.from("financial_records").select("amount, type, record_date, appointment_id, payment_status, doctor_id")
         .eq("clinic_id", clinicId).gte("record_date", startDate).lte("record_date", endDate);
       const { data: fins = [] } = await finQuery;
 
@@ -91,7 +91,7 @@ const Relatorios = () => {
       const apptDoctorMap = new Map((appts ?? []).map(a => [a.id, a.doctor_id]));
       const filteredFins = doctorFilter === "all"
         ? (fins ?? [])
-        : (fins ?? []).filter(f => f.appointment_id && apptDoctorMap.get(f.appointment_id) === doctorFilter);
+        : (fins ?? []).filter(f => (f.doctor_id ?? (f.appointment_id ? apptDoctorMap.get(f.appointment_id) : null)) === doctorFilter);
 
       const totalRevenue = filteredFins.filter(f => f.type === "receita").reduce((s, f) => s + Number(f.amount), 0);
       const totalExpense = filteredFins.filter(f => f.type === "despesa").reduce((s, f) => s + Number(f.amount), 0);
@@ -142,7 +142,7 @@ const Relatorios = () => {
       });
       const apptDoctor = new Map(report.appts.map(a => [a.id, a.doctor_id || "outros"]));
       report.fins.filter(f => f.type === "receita").forEach(f => {
-        const did = (f.appointment_id && apptDoctor.get(f.appointment_id)) || "outros";
+        const did = f.doctor_id || (f.appointment_id && apptDoctor.get(f.appointment_id)) || "outros";
         counts[did] = counts[did] || { count: 0, revenue: 0 };
         counts[did].revenue += Number(f.amount);
       });

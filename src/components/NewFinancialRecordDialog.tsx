@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { redactCPF, onlyDigits } from "@/lib/masks";
 import { usePatientSearch } from "@/hooks/usePatientSearch";
 import { notify } from "@/lib/notifications";
+import { useClinicDoctors } from "@/hooks/useClinicDoctors";
 
 // Currency helpers (BRL)
 const maskBRL = (v: string) => {
@@ -46,6 +47,7 @@ export function NewFinancialRecordDialog() {
     payment_status: "pendente",
     record_date: new Date().toISOString().split("T")[0],
     installments: "1",
+    doctor_id: "",
   });
 
   const set = (f: string, v: string) => setForm((p) => ({ ...p, [f]: v }));
@@ -53,6 +55,8 @@ export function NewFinancialRecordDialog() {
   const [patientSearch, setPatientSearch] = useState("");
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<any | null>(null);
   const { patients, isSearching } = usePatientSearch(clinicId, patientSearch, open);
+  const { data: doctors = [] } = useClinicDoctors(clinicId, open);
+  const doctorId = form.type === "receita" && form.doctor_id ? form.doctor_id : null;
 
   const selectedPatient = selectedPatientInfo ?? patients.find((p: any) => p.id === form.patient_id);
   const totalAmount = parseBRL(form.amount);
@@ -88,6 +92,7 @@ export function NewFinancialRecordDialog() {
           record_date: date.toISOString().split("T")[0],
           installments,
           installment_number: i + 1,
+          doctor_id: doctorId,
         };
       });
       const { error } = await supabase.from("financial_records").insert(records);
@@ -102,6 +107,7 @@ export function NewFinancialRecordDialog() {
         payment_method: form.payment_method || null,
         payment_status: form.payment_status,
         record_date: form.record_date,
+        doctor_id: doctorId,
       });
       if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); setLoading(false); return; }
     }
@@ -120,7 +126,7 @@ export function NewFinancialRecordDialog() {
     queryClient.invalidateQueries({ queryKey: ["financial-records"] });
     queryClient.invalidateQueries({ queryKey: ["financial-month"] });
     queryClient.invalidateQueries({ queryKey: ["month-revenue"] });
-    setForm({ type: "receita", amount: "", description: "", patient_id: "", payment_method: "", payment_status: "pendente", record_date: new Date().toISOString().split("T")[0], installments: "1" });
+    setForm({ type: "receita", amount: "", description: "", patient_id: "", payment_method: "", payment_status: "pendente", record_date: new Date().toISOString().split("T")[0], installments: "1", doctor_id: "" });
     setSelectedPatientInfo(null);
     setPatientSearch("");
     setLoading(false);
@@ -150,7 +156,7 @@ export function NewFinancialRecordDialog() {
               <Button
                 type="button"
                 variant={form.type === "despesa" ? "default" : "outline"}
-                onClick={() => set("type", "despesa")}
+                onClick={() => setForm((p) => ({ ...p, type: "despesa", doctor_id: "" }))}
                 className={cn("gap-2", form.type === "despesa" && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
                 <TrendingDown className="w-4 h-4" /> Despesa
@@ -219,6 +225,21 @@ export function NewFinancialRecordDialog() {
               </PopoverContent>
             </Popover>
           </div>
+
+          {form.type === "receita" && (
+            <div>
+              <Label>Médico responsável</Label>
+              <Select value={form.doctor_id || "__none__"} onValueChange={(v) => set("doctor_id", v === "__none__" ? "" : v)}>
+                <SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Nenhum</SelectItem>
+                  {doctors.map((d) => (
+                    <SelectItem key={d.user_id} value={d.user_id}>{d.full_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>
