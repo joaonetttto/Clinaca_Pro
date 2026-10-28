@@ -15,6 +15,7 @@ import {
   PieChart, Pie, Cell, Legend,
 } from "recharts";
 import { CurrencyTooltip, PercentTooltip, gridProps, axisProps, fmtCompactBRL } from "@/components/charts/chart-theme";
+import { RevenueByDoctorChart } from "@/components/charts/RevenueByDoctorChart";
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.35 } } };
@@ -462,19 +463,11 @@ const Dashboard = () => {
                     Receita por Profissional
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-col items-center pt-2">
+                <CardContent className="pt-2">
                   {revenueByDoctor.length === 0 ? (
-                    <EmptyState icon={PieIcon} title="Sem receita por profissional" description="Conclua atendimentos com valor para ver a distribuição aqui." compact />
+                    <EmptyState icon={BarChart3} title="Sem receita por profissional" description="Conclua atendimentos com valor para ver a distribuição aqui." compact />
                   ) : (
-                    <ResponsiveContainer width="100%" height={240}>
-                      <PieChart>
-                        <Pie data={revenueByDoctor} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={2} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} animationDuration={700}>
-                          {revenueByDoctor.map((entry: any, i: number) => (<Cell key={i} fill={entry.color} stroke="hsl(var(--card))" strokeWidth={2} />))}
-                        </Pie>
-                        <Tooltip content={<CurrencyTooltip />} />
-                        <Legend wrapperStyle={legendStyle} iconType="circle" iconSize={8} />
-                      </PieChart>
-                    </ResponsiveContainer>
+                    <RevenueByDoctorChart data={revenueByDoctor as any} />
                   )}
                 </CardContent>
               </Card>
