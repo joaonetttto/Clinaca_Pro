@@ -29,6 +29,13 @@
       "when": 1793032321113,
       "tag": "0003_rename_plan_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793211262503,
+      "tag": "0004_financial_records_doctor",
+      "breakpoints": true
     }
   ]
 }
