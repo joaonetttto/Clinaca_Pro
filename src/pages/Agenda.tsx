@@ -281,7 +281,7 @@ const Agenda = () => {
             <h1 className="text-2xl font-bold text-foreground">Agenda</h1>
             <p className="text-muted-foreground text-sm capitalize">{headerSubtitle}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex bg-muted rounded-lg p-0.5">
               {(["dia", "semana", "mes", "lista"] as const).map((v) => (
                 <button
@@ -300,15 +300,15 @@ const Agenda = () => {
         </div>
 
         {/* Navigation bar */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {view !== "lista" && <><Button variant="outline" size="sm" onClick={goPrev}><ChevronLeft className="w-4 h-4" /></Button>
           <Button variant="outline" size="sm" onClick={goToday}>Hoje</Button>
           <Button variant="outline" size="sm" onClick={goNext}><ChevronRight className="w-4 h-4" /></Button></>}
           {doctors.length > 0 && (
-            <div className="flex items-center gap-2 ml-2">
+            <div className="flex items-center gap-2 sm:ml-2 max-sm:w-full">
               <Filter className="w-4 h-4 text-muted-foreground" />
               <Select value={filterDoctor} onValueChange={setFilterDoctor}>
-                <SelectTrigger className="w-52"><SelectValue placeholder="Filtrar por profissional" /></SelectTrigger>
+                <SelectTrigger className="w-52 max-sm:flex-1 max-sm:w-auto"><SelectValue placeholder="Filtrar por profissional" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos os profissionais</SelectItem>
                   {doctors.map((d: any) => (

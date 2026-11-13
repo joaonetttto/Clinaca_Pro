@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Menu } from "lucide-react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Link } from "react-router-dom";
 import { checkPassword, PASSWORD_RULE_TEXT } from "@/lib/password";
 import { PasswordStrength } from "@/components/PasswordStrength";
@@ -27,6 +28,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
   const [saving, setSaving] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -58,9 +60,9 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="flex min-h-screen w-full bg-background">
       <AppSidebar />
-      <div className="flex-1 flex flex-col overflow-auto">
+      <div className="flex-1 min-w-0 flex flex-col overflow-auto">
         {isExpired && subscription && (
-          <div className="bg-destructive/10 border-b border-destructive/30 px-6 py-2 flex items-center justify-between gap-3 text-sm">
+          <div className="bg-destructive/10 border-b border-destructive/30 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="w-4 h-4" />
               <span className="font-medium">Sua assinatura está vencida.</span>
@@ -71,13 +73,29 @@ export function AppLayout({ children }: AppLayoutProps) {
             </Link>
           </div>
         )}
-        <header className="h-14 border-b border-border bg-card flex items-center justify-end px-6 sticky top-0 z-10">
+        <header className="h-14 border-b border-border bg-card flex items-center justify-between md:justify-end px-3 sm:px-6 sticky top-0 z-10">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden h-11 w-11"
+            aria-label="Abrir menu"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu className="w-6 h-6" />
+          </Button>
           <NotificationBell />
         </header>
-        <main className="flex-1 overflow-auto">
+        <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto">
           {children}
         </main>
       </div>
+
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="left" className="p-0 w-72 max-w-[85vw] bg-sidebar border-sidebar-border md:hidden [&>button]:text-sidebar-foreground [&>button]:opacity-90 [&>button]:h-11 [&>button]:w-11 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:right-2 [&>button]:top-2">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <AppSidebar mobile onNavigate={() => setMenuOpen(false)} />
+        </SheetContent>
+      </Sheet>
 
       <Dialog open={mustChange} onOpenChange={() => { /* blocking */ }}>
         <DialogContent

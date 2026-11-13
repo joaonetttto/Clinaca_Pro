@@ -106,3 +106,22 @@
     @apply bg-card/80 backdrop-blur-sm border border-border/50 shadow-sm;
   }
 }
+
+/* Mobile only: comfortable touch targets and no horizontal page overflow */
+@media (max-width: 639px) {
+  main button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]),
+  main input:not([type="checkbox"]):not([type="radio"]),
+  main select, main [role="combobox"], main a[role="button"],
+  [role="dialog"] button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]),
+  [role="dialog"] input:not([type="checkbox"]):not([type="radio"]),
+  [role="dialog"] [role="combobox"],
+  [role="alertdialog"] button, [role="menuitem"], [role="option"] {
+    min-height: 44px;
+  }
+  main button[class*="w-7"], main button[class*="w-8"], main button[class*="w-9"], main button[class*="w-10"],
+  [role="dialog"] > button:last-child {
+    min-width: 44px;
+  }
+  main h1, main h2, main h3, main p { overflow-wrap: break-word; }
+  main input[type="date"] { width: 100%; max-width: 100%; }
+}

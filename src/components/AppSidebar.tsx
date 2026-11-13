@@ -52,8 +52,9 @@ const roleLabels: Record<string, string> = {
   super_admin: "Super Admin",
 };
 
-export function AppSidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+export function AppSidebar({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void } = {}) {
+  const [collapsedState, setCollapsed] = useState(false);
+  const collapsed = mobile ? false : collapsedState;
   const location = useLocation();
   const { role, user, clinicName, signOut } = useAuth();
   const { branding } = useBranding();
@@ -69,8 +70,9 @@ export function AppSidebar() {
   return (
     <aside
       className={cn(
-        "h-screen bg-sidebar text-sidebar-foreground flex flex-col transition-all duration-300 sticky top-0",
-        collapsed ? "w-[72px]" : "w-64"
+        "bg-sidebar text-sidebar-foreground flex flex-col transition-all duration-300",
+        mobile ? "h-full w-full" : "h-screen sticky top-0 hidden md:flex",
+        collapsed ? "w-[72px]" : mobile ? "" : "w-64"
       )}
     >
       {/* Logo */}
@@ -108,8 +110,9 @@ export function AppSidebar() {
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={onNavigate}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
+                cn("flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all", mobile && "min-h-11"),
                 isActive
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
@@ -131,14 +134,14 @@ export function AppSidebar() {
           <LogOut className="w-5 h-5 flex-shrink-0" />
           {!collapsed && <span>Sair</span>}
         </button>
-        <Button
+        {!mobile && <Button
           variant="ghost"
           size="sm"
           onClick={() => setCollapsed(!collapsed)}
           className="w-full justify-center text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-        </Button>
+        </Button>}
       </div>
     </aside>
   );
