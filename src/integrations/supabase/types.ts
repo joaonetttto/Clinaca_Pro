@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.1"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -28,6 +28,7 @@ export type Database = {
           service_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           appointment_date: string
           appointment_time: string
@@ -89,6 +90,7 @@ export type Database = {
           table_name: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           changed_fields?: Json | null
@@ -122,6 +124,7 @@ export type Database = {
           theme: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string
@@ -159,6 +162,7 @@ export type Database = {
           updated_at: string
           working_days: number[]
         }
+        ComputedFields: never
         Insert: {
           appointment_interval?: number
           clinic_id: string
@@ -209,6 +213,7 @@ export type Database = {
           phone: string | null
           segment: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           blocked?: boolean
@@ -250,6 +255,7 @@ export type Database = {
           record_date: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           appointment_id?: string | null
@@ -320,6 +326,7 @@ export type Database = {
           record_date: string
           service_id: string | null
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           clinic_id: string
@@ -395,6 +402,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           channel_email?: boolean
           channel_sms?: boolean
@@ -443,6 +451,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string
@@ -482,6 +491,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           channel?: string
@@ -529,6 +539,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           allergies?: string | null
@@ -583,6 +594,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           clinic_id?: string | null
@@ -625,6 +637,7 @@ export type Database = {
           name: string
           price: number | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string
@@ -670,6 +683,7 @@ export type Database = {
           subscription_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           billing_date?: string
@@ -716,6 +730,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           clinic_id: string
@@ -747,6 +762,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id?: string | null
           id?: string
@@ -778,7 +794,10 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
       }
-      update_updated_at_column: { Args: never; Returns: boolean }
+      update_updated_at_column: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "medico" | "recepcionista" | "super_admin"
